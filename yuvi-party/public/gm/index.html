@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>GM Control Panel</title>
+  <link rel="stylesheet" href="/gm/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header id="gm-header">
+      <button id="btn-back" class="header-btn hidden" onclick="showHome()">←</button>
+      <h1 id="header-title">Game Master</h1>
+      <div id="connection-status" class="status-dot connected"></div>
+    </header>
+
+    <!-- Home Panel -->
+    <div id="panel-home" class="panel active">
+      <div class="home-grid">
+        <button class="home-card" onclick="showPanel('players')" style="--card-color: #4CAF50">
+          <span class="card-icon">👥</span>
+          <span class="card-label">Players</span>
+          <span class="card-desc">Add & manage players</span>
+        </button>
+        <button class="home-card" onclick="showPanel('avatar')" style="--card-color: #9C27B0">
+          <span class="card-icon">🎨</span>
+          <span class="card-label">Avatars</span>
+          <span class="card-desc">Generate avatar videos</span>
+        </button>
+        <button class="home-card" onclick="showPanel('videos')" style="--card-color: #FF9800">
+          <span class="card-icon">🎬</span>
+          <span class="card-label">Videos</span>
+          <span class="card-desc">Play videos on TV</span>
+        </button>
+        <button class="home-card" onclick="showPanel('scores')" style="--card-color: #F44336">
+          <span class="card-icon">🪙</span>
+          <span class="card-label">Scores</span>
+          <span class="card-desc">Manage team coins</span>
+        </button>
+        <button class="home-card" onclick="showPanel('map')" style="--card-color: #2196F3">
+          <span class="card-icon">🗺️</span>
+          <span class="card-label">Map</span>
+          <span class="card-desc">Control game flow</span>
+        </button>
+        <button class="home-card" onclick="showPanel('wildrun')" style="--card-color: #FF5722">
+          <span class="card-icon">🏁</span>
+          <span class="card-label">Wild Run</span>
+          <span class="card-desc">Board game control</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Players Panel -->
+    <div id="panel-players" class="panel">
+      <div class="panel-content">
+        <h2>Add New Player</h2>
+        <div class="form-group">
+          <input type="text" id="player-name" placeholder="Player name" class="input" maxlength="20">
+        </div>
+        <div class="form-group">
+          <label>Animal</label>
+          <div id="animal-grid" class="animal-grid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Team</label>
+          <div class="team-picker">
+            <button class="team-btn red" data-team="red" onclick="selectTeam('red')">🔴 Red Team</button>
+            <button class="team-btn blue" data-team="blue" onclick="selectTeam('blue')">🔵 Blue Team</button>
+          </div>
+        </div>
+        <button id="btn-add-player" class="btn-primary" onclick="addPlayer()">Add Player</button>
+
+        <h2 style="margin-top: 24px;">Current Players</h2>
+        <div id="player-list" class="player-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Avatar Panel -->
+    <div id="panel-avatar" class="panel">
+      <div class="panel-content">
+        <h2>Avatar Video Generator</h2>
+        <div class="form-group">
+          <label>Select Player</label>
+          <select id="avatar-player-select" class="input">
+            <option value="">Choose a player...</option>
+          </select>
+        </div>
+        <div id="avatar-camera-area" class="camera-area">
+          <img id="avatar-preview" class="hidden" alt="Avatar preview">
+          <div id="camera-placeholder" class="camera-placeholder">
+            <span>📷</span>
+            <p>Tap below to take a photo</p>
+          </div>
+        </div>
+        <div class="camera-controls">
+          <label class="btn-secondary file-label">
+            📷 Take Photo
+            <input type="file" accept="image/*" capture="environment" id="avatar-file-input" onchange="handlePhotoCapture(event)" hidden>
+          </label>
+          <button class="btn-secondary" onclick="clearPhoto()">🔄 Retake</button>
+        </div>
+        <button class="btn-primary" onclick="generateAvatar()" id="btn-generate">🎬 Generate Animation</button>
+        <div id="avatar-status" class="status-message hidden"></div>
+      </div>
+    </div>
+
+    <!-- Videos Panel -->
+    <div id="panel-videos" class="panel">
+      <div class="panel-content">
+        <h2>Preset Videos</h2>
+        <div id="preset-video-list" class="video-list">
+          <p class="empty-state">No preset videos found. Add .mp4 files to assets/videos/preset/</p>
+        </div>
+
+        <h2>Avatar Videos</h2>
+        <div id="avatar-video-list" class="video-list">
+          <p class="empty-state">No avatar videos generated yet</p>
+        </div>
+
+        <button class="btn-danger" onclick="stopVideoOnTV()" id="btn-stop-video" style="margin-top: 16px;">⏹ Stop Video</button>
+      </div>
+    </div>
+
+    <!-- Scores Panel -->
+    <div id="panel-scores" class="panel">
+      <div class="panel-content">
+        <h2>Team Scores</h2>
+
+        <div class="score-card red">
+          <h3>🔴 Red Team</h3>
+          <div class="score-display">
+            <span class="score-value" id="gm-red-score">0</span>
+          </div>
+          <div class="score-input-row">
+            <input type="number" id="red-score-input" class="score-input" placeholder="Points" min="1" value="10">
+            <button class="score-btn plus" onclick="changeScoreCustom('red', 1)">+ Add</button>
+            <button class="score-btn minus" onclick="changeScoreCustom('red', -1)">− Sub</button>
+          </div>
+        </div>
+
+        <div class="score-card blue">
+          <h3>🔵 Blue Team</h3>
+          <div class="score-display">
+            <span class="score-value" id="gm-blue-score">0</span>
+          </div>
+          <div class="score-input-row">
+            <input type="number" id="blue-score-input" class="score-input" placeholder="Points" min="1" value="10">
+            <button class="score-btn plus" onclick="changeScoreCustom('blue', 1)">+ Add</button>
+            <button class="score-btn minus" onclick="changeScoreCustom('blue', -1)">− Sub</button>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 24px;">🦆 Duck Counter</h2>
+        <div class="duck-controls">
+          <button class="btn-duck red" onclick="addDuck('red')">+1 🦆 Red</button>
+          <span id="gm-duck-red" class="duck-val red">0</span>
+          <span class="duck-sep">–</span>
+          <span id="gm-duck-blue" class="duck-val blue">0</span>
+          <button class="btn-duck blue" onclick="addDuck('blue')">+1 🦆 Blue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map Control Panel -->
+    <div id="panel-map" class="panel">
+      <div class="panel-content">
+        <h2>Game Map Control</h2>
+        <div id="game-control-list" class="game-control-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Wild Run Panel -->
+    <div id="panel-wildrun" class="panel">
+      <div class="panel-content">
+        <!-- Setup section (before game starts) -->
+        <div id="wr-setup">
+          <h2>Add Player to Wild Run</h2>
+          <div class="wr-add-player-row">
+            <input type="text" id="wr-add-name" class="input" placeholder="Name" maxlength="20" style="flex:1">
+            <select id="wr-add-animal" class="input" style="flex:1"></select>
+            <select id="wr-add-team" class="input" style="width:80px">
+              <option value="red">Red</option>
+              <option value="blue">Blue</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="wrGMAddPlayer()" style="margin-bottom:14px">➕ Add Player</button>
+
+          <h2>Turn Order</h2>
+          <div id="wr-turn-order-list" class="wr-sortable-list">
+            <p class="empty-state">No players joined yet. Players join at /play</p>
+          </div>
+          <button class="btn-primary" onclick="wrShuffleTurnOrder()" style="margin-bottom:10px">🔀 Shuffle Order</button>
+          <button class="btn-primary" onclick="wrStartGame()" style="background:#FF5722">🏁 Start Wild Run!</button>
+        </div>
+
+        <!-- Active game section -->
+        <div id="wr-active" class="hidden">
+          <h2>Current Turn</h2>
+          <div id="wr-current-turn" class="wr-current-turn">
+            <!-- Shows current player info -->
+          </div>
+
+          <div id="wr-last-roll" class="wr-last-roll hidden">
+            <h2>Last Roll</h2>
+            <div id="wr-roll-info"></div>
+          </div>
+
+          <!-- Pending events that need GM action -->
+          <div id="wr-pending-events" class="hidden">
+            <h2>Events to Resolve</h2>
+            <div id="wr-events-list" class="wr-events-list"></div>
+          </div>
+
+          <button class="btn-primary" onclick="wrAdvanceTurn()" id="btn-next-turn" style="margin-top:14px; background:#FF9800;">
+            ⏭ Next Turn
+          </button>
+
+          <h2 style="margin-top:20px">Player Positions</h2>
+          <div id="wr-positions" class="wr-positions-list"></div>
+
+          <h2 style="margin-top:20px">Manual Adjust</h2>
+          <div class="wr-manual-row">
+            <select id="wr-adjust-player" class="input" style="flex:1"></select>
+            <input type="number" id="wr-adjust-pos" class="input" style="width:70px" placeholder="Pos" min="0" max="100">
+            <button class="btn-secondary" onclick="wrManualPosition()">Set</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Speed-Up Popup Modal -->
+  <div id="speedup-modal" class="speedup-modal hidden">
+    <div class="speedup-modal-content">
+      <div class="speedup-icon">⚡</div>
+      <h2>Speed Up the Game?</h2>
+      <p id="speedup-msg">A player has crossed tile 50! Would you like to speed up the game?</p>
+      <p class="speedup-desc">All players will move <strong>+15 tiles</strong> forward and any landing effects will be resolved.</p>
+      <div class="speedup-actions">
+        <button class="btn-speedup-go" onclick="wrSpeedUpRespond(true)">⚡ Speed Up!</button>
+        <button class="btn-speedup-skip" onclick="wrSpeedUpRespond(false)">Continue As-Is</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/gm/app.js"></script>
+</body>
+</html>

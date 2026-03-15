@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yuvi's Birthday Party</title>
+  <link rel="stylesheet" href="/tv/style.css">
+</head>
+<body>
+  <!-- Main container -->
+  <div id="app">
+    <!-- Score bar at top -->
+    <div id="score-bar">
+      <div id="score-red" class="score-team red">
+        <span class="team-label">RED TEAM</span>
+        <span class="team-coins" id="red-coins">0</span>
+        <span class="coin-icon">🪙</span>
+      </div>
+      <div id="title-area">
+        <h1>🎂 Yuvi's Adventure 🎂</h1>
+      </div>
+      <div id="score-blue" class="score-team blue">
+        <span class="coin-icon">🪙</span>
+        <span class="team-coins" id="blue-coins">0</span>
+        <span class="team-label">BLUE TEAM</span>
+      </div>
+    </div>
+
+    <!-- Map area -->
+    <div id="map-container">
+      <svg id="map-svg" viewBox="0 0 1920 880" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <!-- Glow filters -->
+          <filter id="glow-gold" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur"/>
+            <feColorMatrix in="blur" type="matrix" values="1 0.8 0 0 0  0.8 0.6 0 0 0  0 0 0 0 0  0 0 0 1 0" result="goldBlur"/>
+            <feMerge><feMergeNode in="goldBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-red" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#ff4444" flood-opacity="0.9"/>
+          </filter>
+          <filter id="glow-blue" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#4488ff" flood-opacity="0.9"/>
+          </filter>
+          <filter id="shadow-soft" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="2" dy="4" stdDeviation="4" flood-color="#000" flood-opacity="0.4"/>
+          </filter>
+          <filter id="shadow-text" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.7"/>
+          </filter>
+        </defs>
+
+        <!-- Jungle background image -->
+        <image href="/tv/map-bg.png" width="1920" height="880" preserveAspectRatio="xMidYMid slice"/>
+
+        <!-- Trail paths between nodes -->
+        <g id="map-paths"></g>
+
+        <!-- Character images near nodes -->
+        <g id="map-characters"></g>
+
+        <!-- Game nodes (stumps) -->
+        <g id="game-nodes"></g>
+
+        <!-- Player tokens group -->
+        <g id="player-tokens"></g>
+      </svg>
+
+      <!-- QR code overlay (bottom-right) -->
+      <div id="qr-overlay">
+        <img id="qr-img" src="" alt="QR Code">
+        <span>GM App</span>
+      </div>
+
+      <!-- Duck counter -->
+      <div id="duck-counter">
+        <span class="duck-icon">🦆</span>
+        <span id="duck-red" class="duck-count red">0</span>
+        <span class="duck-separator">/</span>
+        <span id="duck-blue" class="duck-count blue">0</span>
+      </div>
+    </div>
+
+    <!-- Fullscreen video overlay (for preset videos) -->
+    <div id="video-overlay" class="hidden">
+      <video id="video-player" autoplay>
+        <source src="" type="video/mp4">
+      </video>
+    </div>
+
+    <!-- Transparent avatar video overlay (shown on top of map) -->
+    <div id="avatar-video-overlay" class="hidden">
+      <video id="avatar-video-player" autoplay muted></video>
+    </div>
+
+    <!-- Wild Run Board Overlay -->
+    <div id="wildrun-overlay" class="hidden">
+      <!-- Turn Tracker Bar -->
+      <div id="wr-tv-turn-bar"></div>
+
+      <!-- Board Area -->
+      <div id="wr-tv-board">
+        <canvas id="wr-board-canvas"></canvas>
+      </div>
+
+      <!-- Current Player Character Card -->
+      <div id="wr-tv-card" class="hidden">
+        <div class="wr-tv-card-inner">
+          <div class="wr-tv-card-emoji" id="wr-tv-emoji"></div>
+          <div class="wr-tv-card-name" id="wr-tv-name"></div>
+          <div class="wr-tv-card-player" id="wr-tv-player"></div>
+          <div class="wr-tv-card-stats">
+            <div class="wr-tv-adv" id="wr-tv-adv"></div>
+            <div class="wr-tv-disadv" id="wr-tv-disadv"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dice Animation -->
+      <div id="wr-tv-dice" class="hidden">
+        <div class="wr-tv-dice-face" id="wr-tv-dice-face">?</div>
+      </div>
+
+      <!-- Event Banner -->
+      <div id="wr-tv-event-banner" class="hidden">
+        <span id="wr-tv-event-icon"></span>
+        <span id="wr-tv-event-msg"></span>
+      </div>
+    </div>
+
+    <!-- Celebration effect overlay -->
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/tv/app.js"></script>
+</body>
+</html>

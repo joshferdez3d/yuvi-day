@@ -1,0 +1,460 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  min-height: 100vh;
+  background: #0d1f15;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #eee;
+  overflow-x: hidden;
+}
+
+#app {
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 16px;
+  min-height: 100vh;
+}
+
+/* ─── Screens ─── */
+.screen { display: none; }
+.screen.active { display: block; animation: fadeIn 0.3s ease; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Claim Screen ─── */
+.claim-header {
+  text-align: center;
+  padding: 30px 0 20px;
+}
+
+.claim-header h1 {
+  font-size: 32px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffd700, #ff8c00, #ffd700);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 1px;
+}
+
+.claim-header p {
+  color: #8aaa8a;
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.input {
+  width: 100%;
+  padding: 14px 16px;
+  background: #1e2e24;
+  border: 2px solid #3a5a4a;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 18px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.input:focus { border-color: #ffd700; }
+
+/* ─── Animal Pick Grid ─── */
+.animal-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.animal-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 4px;
+  background: #1e2e24;
+  border: 2px solid #2a4a3a;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  color: #aaa;
+  font-family: inherit;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.animal-pick:active { transform: scale(0.95); }
+.animal-pick .pick-emoji { font-size: 28px; }
+.animal-pick.selected { border-color: #ffd700; background: #2a3a1a; color: #ffd700; }
+.animal-pick.taken { opacity: 0.45; }
+
+/* ─── Character Card ─── */
+.character-card {
+  background: linear-gradient(145deg, #1a2e22, #0d1f15);
+  border: 2px solid #3a6a4a;
+  border-radius: 20px;
+  padding: 24px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.card-emoji { font-size: 64px; margin-bottom: 8px; }
+.card-name { font-size: 24px; font-weight: 900; color: #ffd700; }
+.card-player { font-size: 16px; color: #8aaa8a; margin: 4px 0 12px; }
+
+.card-team {
+  display: inline-block;
+  padding: 4px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+
+.card-team.red { background: rgba(220, 40, 40, 0.3); color: #ff6b6b; border: 1px solid rgba(220, 40, 40, 0.5); }
+.card-team.blue { background: rgba(40, 100, 220, 0.3); color: #6bb3ff; border: 1px solid rgba(40, 100, 220, 0.5); }
+
+.card-section {
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.card-section.advantage { background: rgba(76, 175, 80, 0.15); border: 1px solid rgba(76, 175, 80, 0.3); }
+.card-section.disadvantage { background: rgba(244, 67, 54, 0.15); border: 1px solid rgba(244, 67, 54, 0.3); }
+
+.card-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.card-section.advantage .card-section-title { color: #4CAF50; }
+.card-section.disadvantage .card-section-title { color: #f44336; }
+
+.card-ability-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.card-ability-desc { font-size: 13px; color: #aaa; line-height: 1.4; }
+
+.waiting-text {
+  text-align: center;
+  color: #6a8a6a;
+  font-size: 16px;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ─── Game Screen ─── */
+.turn-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  transition: all 0.3s;
+}
+
+.turn-indicator.my-turn {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 140, 0, 0.2));
+  border: 2px solid #ffd700;
+  color: #ffd700;
+  animation: glowPulse 1.5s ease-in-out infinite;
+}
+
+.turn-indicator.waiting-turn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid #333;
+  color: #888;
+}
+
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 215, 0, 0.2); }
+  50% { box-shadow: 0 0 25px rgba(255, 215, 0, 0.4); }
+}
+
+/* ─── Mini Card ─── */
+.mini-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #1a2e22;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  border: 1px solid #2a4a3a;
+}
+
+.mini-emoji { font-size: 28px; }
+.mini-name { font-weight: 700; font-size: 16px; flex: 1; }
+.mini-pos { font-size: 14px; color: #ffd700; font-weight: 700; }
+
+/* ─── Game Abilities Info ─── */
+.game-abilities {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ability-tag {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.ability-tag.advantage {
+  background: rgba(76, 175, 80, 0.12);
+  border: 1px solid rgba(76, 175, 80, 0.3);
+  color: #81c784;
+}
+
+.ability-tag.disadvantage {
+  background: rgba(244, 67, 54, 0.12);
+  border: 1px solid rgba(244, 67, 54, 0.3);
+  color: #ef9a9a;
+}
+
+.ability-tag-label {
+  font-weight: 700;
+}
+
+/* ─── Dice Area ─── */
+.dice-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+}
+
+.dice-display {
+  margin-bottom: 16px;
+}
+
+.dice-face {
+  width: 100px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  font-weight: 900;
+  background: #1a2e22;
+  border: 3px solid #3a6a4a;
+  border-radius: 16px;
+  transition: all 0.15s;
+  color: #fff;
+}
+
+.dice-face.rolling {
+  animation: diceRoll 0.1s ease-in-out infinite;
+  border-color: #ffd700;
+}
+
+@keyframes diceRoll {
+  0% { transform: rotate(-5deg) scale(1.05); }
+  50% { transform: rotate(5deg) scale(0.95); }
+  100% { transform: rotate(-5deg) scale(1.05); }
+}
+
+.dice-face.result {
+  font-size: 56px;
+  border-color: #ffd700;
+  background: linear-gradient(145deg, #2a3a1a, #1a2e22);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+}
+
+.btn-roll {
+  width: 200px;
+  padding: 16px;
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  color: #000;
+  border: none;
+  border-radius: 50px;
+  font-size: 20px;
+  font-weight: 900;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.btn-roll:active { transform: scale(0.95); }
+.btn-roll:disabled {
+  background: #333;
+  color: #666;
+  cursor: not-allowed;
+}
+
+.roll-status {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #8aaa8a;
+  text-align: center;
+  min-height: 20px;
+}
+
+/* ─── Events Feed ─── */
+.events-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.event-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.event-item.advantage { background: rgba(76, 175, 80, 0.15); border: 1px solid rgba(76, 175, 80, 0.3); }
+.event-item.disadvantage { background: rgba(244, 67, 54, 0.15); border: 1px solid rgba(244, 67, 54, 0.3); }
+.event-item.special { background: rgba(255, 215, 0, 0.15); border: 1px solid rgba(255, 215, 0, 0.3); }
+.event-item.info { background: rgba(100, 180, 255, 0.15); border: 1px solid rgba(100, 180, 255, 0.3); }
+.event-item.warning { background: rgba(255, 152, 0, 0.15); border: 1px solid rgba(255, 152, 0, 0.3); }
+.event-item.success { background: rgba(76, 175, 80, 0.2); border: 1px solid rgba(76, 175, 80, 0.5); }
+.event-item.rps { background: rgba(156, 39, 176, 0.15); border: 1px solid rgba(156, 39, 176, 0.3); }
+.event-item.ability { background: rgba(255, 215, 0, 0.15); border: 1px solid rgba(255, 215, 0, 0.3); }
+
+.event-icon { font-size: 18px; flex-shrink: 0; }
+.event-msg { flex: 1; }
+
+/* ─── Ability Area ─── */
+.ability-area {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.ability-area.hidden { display: none; }
+
+.btn-ability {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #9C27B0, #7B1FA2);
+  color: #fff;
+  border: none;
+  border-radius: 30px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-ability:active { transform: scale(0.95); }
+.btn-ability:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.ability-uses {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #888;
+}
+
+/* ─── Buttons ─── */
+.btn-primary {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, #4CAF50, #388E3C);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 1px;
+}
+
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.4; }
+
+.error-msg {
+  text-align: center;
+  color: #ff6b6b;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.error-msg.hidden { display: none; }
+
+/* ─── Rejoin ─── */
+.rejoin-area {
+  margin-top: 20px;
+  text-align: center;
+  padding: 16px;
+  background: rgba(255, 215, 0, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 12px;
+}
+
+.rejoin-text {
+  font-size: 13px;
+  color: #a8c8b8;
+  margin-bottom: 10px;
+}
+
+.btn-rejoin {
+  background: linear-gradient(135deg, #b8860b, #daa520);
+  color: #fff;
+  border: none;
+  padding: 12px 28px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-rejoin:active {
+  transform: scale(0.97);
+}
+
+.pick-taken-label {
+  display: block;
+  font-size: 10px;
+  color: #ff6b6b;
+  margin-top: 2px;
+}
+
+.hidden { display: none !important; }

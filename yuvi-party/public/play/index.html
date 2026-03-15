@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Wild Run - Player</title>
+  <link rel="stylesheet" href="/play/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Claim Screen -->
+    <div id="screen-claim" class="screen active">
+      <div class="claim-header">
+        <h1>The Wild Run</h1>
+        <p>Choose your animal!</p>
+      </div>
+      <div class="form-group">
+        <input type="text" id="claim-name" placeholder="Your name" class="input" maxlength="20">
+      </div>
+      <div id="animal-pick-grid" class="animal-pick-grid">
+        <!-- Populated by JS -->
+      </div>
+      <button id="btn-claim" class="btn-primary" onclick="claimAnimal()">Join the Race!</button>
+      <div id="rejoin-area" class="rejoin-area hidden">
+        <p class="rejoin-text">Lost your session?</p>
+        <button id="btn-rejoin" class="btn-rejoin" onclick="rejoinAnimal()">Rejoin as <span id="rejoin-animal-name"></span></button>
+      </div>
+      <div id="claim-error" class="error-msg hidden"></div>
+    </div>
+
+    <!-- Waiting Screen (claimed, game not started) -->
+    <div id="screen-waiting" class="screen">
+      <div class="character-card" id="my-card">
+        <div class="card-emoji" id="my-emoji"></div>
+        <div class="card-name" id="my-animal-name"></div>
+        <div class="card-player" id="my-player-name"></div>
+        <div class="card-team" id="my-team-badge"></div>
+        <div class="card-section advantage">
+          <div class="card-section-title">Advantage</div>
+          <div class="card-ability-name" id="my-adv-name"></div>
+          <div class="card-ability-desc" id="my-adv-desc"></div>
+        </div>
+        <div class="card-section disadvantage">
+          <div class="card-section-title">Disadvantage</div>
+          <div class="card-ability-name" id="my-disadv-name"></div>
+          <div class="card-ability-desc" id="my-disadv-desc"></div>
+        </div>
+      </div>
+      <p class="waiting-text">Waiting for the game to start...</p>
+    </div>
+
+    <!-- Game Screen (active game) -->
+    <div id="screen-game" class="screen">
+      <!-- Turn indicator -->
+      <div id="turn-indicator" class="turn-indicator">
+        <span id="turn-emoji"></span>
+        <span id="turn-text">Waiting...</span>
+      </div>
+
+      <!-- Mini character card -->
+      <div class="mini-card" id="game-mini-card">
+        <span class="mini-emoji" id="game-emoji"></span>
+        <span class="mini-name" id="game-name"></span>
+        <span class="mini-pos">Tile <span id="game-position">0</span>/100</span>
+      </div>
+
+      <!-- Advantage/Disadvantage info -->
+      <div id="game-abilities" class="game-abilities">
+        <div class="ability-tag advantage" id="game-adv-tag">
+          <span class="ability-tag-label">⬆ </span><span id="game-adv-text"></span>
+        </div>
+        <div class="ability-tag disadvantage" id="game-disadv-tag">
+          <span class="ability-tag-label">⬇ </span><span id="game-disadv-text"></span>
+        </div>
+      </div>
+
+      <!-- Dice area -->
+      <div id="dice-area" class="dice-area">
+        <div id="dice-display" class="dice-display">
+          <div id="dice-face" class="dice-face">?</div>
+        </div>
+        <button id="btn-roll" class="btn-roll" onclick="rollDice()" disabled>
+          Roll Dice
+        </button>
+        <p id="roll-status" class="roll-status"></p>
+      </div>
+
+      <!-- Events feed -->
+      <div id="events-feed" class="events-feed">
+        <!-- Events will be populated here -->
+      </div>
+
+      <!-- Ability button (if applicable) -->
+      <div id="ability-area" class="ability-area hidden">
+        <button id="btn-ability" class="btn-ability" onclick="useAbility()">
+          <span id="ability-icon"></span>
+          <span id="ability-text"></span>
+        </button>
+        <span id="ability-uses" class="ability-uses"></span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/play/app.js"></script>
+</body>
+</html>
