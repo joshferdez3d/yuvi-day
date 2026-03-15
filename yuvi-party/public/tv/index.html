@@ -12,7 +12,7 @@
     <!-- Score bar at top -->
     <div id="score-bar">
       <div id="score-red" class="score-team red">
-        <span class="team-label">RED TEAM</span>
+        <span class="team-label" id="red-team-label">RED TEAM</span>
         <span class="team-coins" id="red-coins">0</span>
         <span class="coin-icon">🪙</span>
       </div>
@@ -22,7 +22,7 @@
       <div id="score-blue" class="score-team blue">
         <span class="coin-icon">🪙</span>
         <span class="team-coins" id="blue-coins">0</span>
-        <span class="team-label">BLUE TEAM</span>
+        <span class="team-label" id="blue-team-label">BLUE TEAM</span>
       </div>
     </div>
 
@@ -65,12 +65,6 @@
         <!-- Player tokens group -->
         <g id="player-tokens"></g>
       </svg>
-
-      <!-- QR code overlay (bottom-right) -->
-      <div id="qr-overlay">
-        <img id="qr-img" src="" alt="QR Code">
-        <span>GM App</span>
-      </div>
 
       <!-- Duck counter -->
       <div id="duck-counter">
@@ -130,6 +124,9 @@
 
     <!-- Celebration effect overlay -->
     <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <!-- Fullscreen button -->
+    <button id="fullscreen-btn" onclick="goFullscreen()" title="Go Fullscreen">⛶</button>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

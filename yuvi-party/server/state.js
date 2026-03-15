@@ -14,11 +14,12 @@ const ANIMAL_EMOJIS = {
 };
 
 const GAMES = [
-  { id: 'game-1', name: 'Find Baby Ducks', description: 'Find hidden ducks throughout the night!', status: 'locked', winnerTeam: null },
+  { id: 'game-1', name: 'Find the Ducks', description: 'Find hidden ducks throughout the night!', status: 'locked', winnerTeam: null },
   { id: 'game-2', name: 'Thirsty Crow', description: 'Balance straw between lips & nose, place in bottle', status: 'locked', winnerTeam: null },
-  { id: 'game-3', name: 'Hungry Croc', description: 'Aim and throw ball into crocodile mouth', status: 'locked', winnerTeam: null },
-  { id: 'game-4', name: 'Mystery Game', description: 'Tug-of-war with air pressure!', status: 'locked', winnerTeam: null },
-  { id: 'game-5', name: 'Animal Derby', description: 'Snakes & ladders style board game', status: 'locked', winnerTeam: null },
+  { id: 'game-3', name: 'Ostrich Race', description: 'Race with a balloon between your knees!', status: 'locked', winnerTeam: null },
+  { id: 'game-4', name: 'Hungry Croc', description: 'Aim and throw ball into crocodile mouth', status: 'locked', winnerTeam: null },
+  { id: 'game-5', name: 'Wild Run', description: 'Snakes & ladders style board game', status: 'locked', winnerTeam: null },
+  { id: 'game-6', name: 'Pinata', description: 'Smash the pinata!', status: 'locked', winnerTeam: null },
 ];
 
 function createId() {
@@ -30,6 +31,7 @@ class GameState {
     this.players = [];
     this.games = JSON.parse(JSON.stringify(GAMES));
     this.scores = { red: 0, blue: 0 };
+    this.teamNames = { red: 'Red Team', blue: 'Blue Team' };
     this.activeGameId = null;
     this.currentVideo = null;
     this.duckCounts = { red: 0, blue: 0 };
@@ -47,6 +49,7 @@ class GameState {
       animal,
       team,
       emoji: ANIMAL_EMOJIS[animal],
+      characterName: null,
       avatarImagePath: null,
       avatarVideoPath: null,
     };
@@ -77,11 +80,19 @@ class GameState {
     return this.scores;
   }
 
-  // Duck tracking for Game 1 — also awards 1 point
+  // Duck tracking for Game 1 — also awards/removes 1 point
   addDuck(team) {
     if (!['red', 'blue'].includes(team)) throw new Error('Invalid team');
     this.duckCounts[team]++;
     this.scores[team] += 1;
+    return { duckCounts: this.duckCounts, scores: this.scores };
+  }
+
+  removeDuck(team) {
+    if (!['red', 'blue'].includes(team)) throw new Error('Invalid team');
+    if (this.duckCounts[team] <= 0) return { duckCounts: this.duckCounts, scores: this.scores };
+    this.duckCounts[team]--;
+    this.scores[team] = Math.max(0, this.scores[team] - 1);
     return { duckCounts: this.duckCounts, scores: this.scores };
   }
 
@@ -128,6 +139,14 @@ class GameState {
     this.currentVideo = null;
   }
 
+  // Character name management
+  setCharacterName(playerId, characterName) {
+    const player = this.getPlayer(playerId);
+    if (!player) throw new Error('Player not found');
+    player.characterName = characterName || null;
+    return player;
+  }
+
   // Avatar management
   setAvatarImage(playerId, imagePath) {
     const player = this.getPlayer(playerId);
@@ -149,6 +168,7 @@ class GameState {
       players: this.players,
       games: this.games,
       scores: this.scores,
+      teamNames: this.teamNames,
       activeGameId: this.activeGameId,
       currentVideo: this.currentVideo,
       duckCounts: this.duckCounts,

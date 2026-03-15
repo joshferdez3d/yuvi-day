@@ -34,12 +34,12 @@ async function analyzeImageForPrompt(base64Image, mimeType, apiKey) {
           {
             text: `Look at this character image carefully. Identify the character, what it's wearing, what accessories or props it has (instruments, hats, objects, etc.), and its overall vibe.
 
-Write a short, vivid animation prompt (2-3 sentences) that describes how this exact character should be animated in a celebratory, energetic way. The animation must naturally USE every prop and accessory visible — if it has a guitar, it should strum it; if it has a hat, it should tip it; if it has a boombox, it should dance to the music, etc.
+Write a short, vivid animation prompt (2-3 sentences) describing how this character performs a VICTORY CELEBRATION — they just won a game and are ecstatic! The animation must naturally USE every prop and accessory visible — if it has a guitar, it should shred a victory riff; if it has a hat, it should toss it in the air; if it has a boombox, it should crank up the volume and dance, etc. Think fist pumps, jumping for joy, triumphant poses, confetti energy.
 
 Rules:
 - Output ONLY the animation prompt, nothing else
-- Do not describe the character's appearance — focus purely on movement and action
-- Make it fun, lively, and full of personality
+- Do not describe the character's appearance — focus purely on victory celebration movement and action
+- Make it triumphant, exciting, and bursting with winner energy
 - Keep the character centered in frame`
           }
         ]
@@ -59,7 +59,11 @@ Rules:
   return animationPrompt;
 }
 
-async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType) {
+function sanitizeForFilename(str) {
+  return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+}
+
+async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType, playerName) {
   const imageBuffer = fs.readFileSync(imagePath);
   const base64Image = imageBuffer.toString('base64');
   const mimeType = imagePath.endsWith('.png') ? 'image/png' : 'image/jpeg';
@@ -68,7 +72,7 @@ async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType) {
   let animationAction = await analyzeImageForPrompt(base64Image, mimeType, apiKey);
 
   if (!animationAction) {
-    animationAction = 'The character dances energetically, interacting with any props or accessories it has, celebrating with lively, fun movements.';
+    animationAction = 'The character leaps into the air with a triumphant fist pump, landing with a victory pose, bursting with joy after winning the game.';
   }
 
   const prompt = `${animationAction} Do NOT change the art style, colors, or design of the character — preserve every visual detail faithfully. Set the scene in a vibrant, colorful jungle background with lush tropical leaves, vines, and warm golden lighting. The character should be the clear focus, centered in frame, with the jungle as a rich atmospheric backdrop.`;
@@ -97,7 +101,7 @@ async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType) {
       }],
       parameters: {
         aspectRatio: '16:9',
-        durationSeconds: 4,
+        durationSeconds: 8,
       },
     }),
   });
@@ -182,12 +186,13 @@ async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType) {
 
   // Step 4: Save raw MP4
   const timestamp = Date.now();
-  const mp4Path = path.join(outputDir, `raw-${timestamp}.mp4`);
+  const nameSlug = playerName ? sanitizeForFilename(playerName) : (animalType || 'unknown');
+  const mp4Path = path.join(outputDir, `raw-${nameSlug}-${timestamp}.mp4`);
   fs.writeFileSync(mp4Path, mp4Buffer);
   console.log(`[Gemini] Raw MP4 saved: ${mp4Path} (${(mp4Buffer.length / 1024).toFixed(1)}KB)`);
 
   // Step 5: Try rembg post-processing for transparent WebM
-  const webmPath = path.join(outputDir, `avatar-${timestamp}.webm`);
+  const webmPath = path.join(outputDir, `avatar-${nameSlug}-${timestamp}.webm`);
   console.log('[Gemini] Starting background removal...');
 
   try {
@@ -199,7 +204,7 @@ async function generateAvatarVideo(imagePath, apiKey, outputDir, animalType) {
     console.warn(`[Gemini] Background removal failed: ${err.message}`);
     console.warn('[Gemini] Falling back to raw MP4');
     // Rename raw MP4 to final name
-    const fallbackPath = path.join(outputDir, `avatar-${timestamp}.mp4`);
+    const fallbackPath = path.join(outputDir, `avatar-${nameSlug}-${timestamp}.mp4`);
     fs.renameSync(mp4Path, fallbackPath);
     return { videoPath: fallbackPath };
   }

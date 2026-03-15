@@ -114,14 +114,58 @@ function renderPlayerList() {
     return;
   }
 
-  list.innerHTML = gameState.players.map(p => `
+  // Capture any unsaved character name values from the DOM before re-rendering
+  const pendingNames = {};
+  document.querySelectorAll('.p-character-input').forEach(input => {
+    const pid = input.id.replace('char-name-', '');
+    const val = input.value;
+    if (val) pendingNames[pid] = val;
+  });
+
+  list.innerHTML = gameState.players.map(p => {
+    // Use saved server value, but fall back to any unsaved DOM value
+    const charName = p.characterName || pendingNames[p.id] || '';
+    const isSaved = !!p.characterName;
+    return `
     <div class="player-item ${p.team}">
-      <span class="p-emoji">${ANIMAL_EMOJIS[p.animal]}</span>
-      <span class="p-name">${p.name}</span>
-      <span class="p-animal">${p.animal}</span>
-      <button class="p-remove" onclick="removePlayer('${p.id}')">✕</button>
+      <div class="p-top-row">
+        <span class="p-emoji">${ANIMAL_EMOJIS[p.animal]}</span>
+        <span class="p-name">${p.name}</span>
+        <span class="p-animal">${p.animal}</span>
+        <button class="p-remove" onclick="removePlayer('${p.id}')">✕</button>
+      </div>
+      <div class="p-character-row">
+        <input type="text" class="p-character-input" placeholder="Character name..."
+               value="${charName}" maxlength="30"
+               id="char-name-${p.id}">
+        <button class="p-char-save" onclick="saveCharacterName('${p.id}')">Save</button>
+        ${isSaved ? '<span class="p-char-set">✓</span>' : ''}
+      </div>
     </div>
-  `).join('');
+  `}).join('');
+}
+
+function saveCharacterName(playerId) {
+  const input = document.getElementById(`char-name-${playerId}`);
+  if (!input) return;
+  const trimmed = input.value.trim();
+
+  // Update local state immediately so any re-render shows it
+  if (gameState) {
+    const p = gameState.players.find(p => p.id === playerId);
+    if (p) p.characterName = trimmed || null;
+  }
+
+  socket.emit('player:setCharacterName', { playerId, characterName: trimmed || null }, (res) => {
+    if (res && res.success) {
+      showToast(trimmed ? `Saved: ${trimmed}` : 'Character name cleared', 'success');
+    } else if (res) {
+      showToast(res.error, 'error');
+    }
+  });
+
+  // Re-render immediately to show checkmark (don't wait for server round-trip)
+  renderPlayerList();
 }
 
 // ─── Avatar Video Generator ─────────────────────────────
@@ -236,20 +280,23 @@ async function refreshVideoLists() {
     presetList.innerHTML = '<p class="empty-state">Could not load preset videos</p>';
   }
 
-  // Avatar videos
+  // Avatar videos — scan the avatars folder on disk
   const avatarList = document.getElementById('avatar-video-list');
-  if (gameState) {
-    const playersWithVideos = gameState.players.filter(p => p.avatarVideoPath);
-    if (playersWithVideos.length > 0) {
-      avatarList.innerHTML = playersWithVideos.map(p => `
-        <button class="video-item" onclick="playVideoOnTV('${p.avatarVideoPath}')">
-          <span class="v-icon">${ANIMAL_EMOJIS[p.animal]}</span>
-          <span>${p.name}'s Avatar</span>
+  try {
+    const avatarRes = await fetch('/api/videos/avatars');
+    const avatarVideos = await avatarRes.json();
+    if (avatarVideos.length > 0) {
+      avatarList.innerHTML = avatarVideos.map(v => `
+        <button class="video-item" onclick="playVideoOnTV('${v.path}')">
+          <span class="v-icon">🎭</span>
+          <span>${v.name}</span>
         </button>
       `).join('');
     } else {
-      avatarList.innerHTML = '<p class="empty-state">No avatar videos generated yet</p>';
+      avatarList.innerHTML = '<p class="empty-state">No avatar videos found</p>';
     }
+  } catch (e) {
+    avatarList.innerHTML = '<p class="empty-state">Could not load avatar videos</p>';
   }
 }
 
@@ -278,6 +325,23 @@ function changeScoreCustom(team, direction) {
 
 function addDuck(team) {
   socket.emit('duck:add', { team });
+}
+
+function removeDuck(team) {
+  socket.emit('duck:remove', { team });
+}
+
+function renameTeam(team, name) {
+  if (!name || !name.trim()) return;
+  socket.emit('team:rename', { team, name: name.trim() });
+}
+
+function updateTeamNames(teamNames) {
+  if (!teamNames) return;
+  const redInput = document.getElementById('red-team-name');
+  const blueInput = document.getElementById('blue-team-name');
+  if (redInput && document.activeElement !== redInput) redInput.value = teamNames.red;
+  if (blueInput && document.activeElement !== blueInput) blueInput.value = teamNames.blue;
 }
 
 function updateScoreDisplay(scores) {
@@ -664,6 +728,7 @@ socket.on('state:sync', (state) => {
   renderPlayerList();
   updateScoreDisplay(state.scores);
   updateDuckDisplay(state.duckCounts);
+  updateTeamNames(state.teamNames);
 
   // Update whichever panel is active
   const activePanel = document.querySelector('.panel.active');
@@ -680,6 +745,11 @@ socket.on('state:sync', (state) => {
 socket.on('score:updated', (scores) => {
   if (gameState) gameState.scores = scores;
   updateScoreDisplay(scores);
+});
+
+socket.on('team:renamed', (teamNames) => {
+  if (gameState) gameState.teamNames = teamNames;
+  updateTeamNames(teamNames);
 });
 
 socket.on('duck:updated', (counts) => {

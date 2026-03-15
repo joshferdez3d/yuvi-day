@@ -132,7 +132,10 @@
         <h2>Team Scores</h2>
 
         <div class="score-card red">
-          <h3>🔴 Red Team</h3>
+          <div class="team-name-row">
+            <span class="team-color-dot red">🔴</span>
+            <input type="text" id="red-team-name" class="team-name-input" value="Red Team" maxlength="30" onchange="renameTeam('red', this.value)">
+          </div>
           <div class="score-display">
             <span class="score-value" id="gm-red-score">0</span>
           </div>
@@ -144,7 +147,10 @@
         </div>
 
         <div class="score-card blue">
-          <h3>🔵 Blue Team</h3>
+          <div class="team-name-row">
+            <span class="team-color-dot blue">🔵</span>
+            <input type="text" id="blue-team-name" class="team-name-input" value="Blue Team" maxlength="30" onchange="renameTeam('blue', this.value)">
+          </div>
           <div class="score-display">
             <span class="score-value" id="gm-blue-score">0</span>
           </div>
@@ -157,11 +163,17 @@
 
         <h2 style="margin-top: 24px;">🦆 Duck Counter</h2>
         <div class="duck-controls">
-          <button class="btn-duck red" onclick="addDuck('red')">+1 🦆 Red</button>
-          <span id="gm-duck-red" class="duck-val red">0</span>
-          <span class="duck-sep">–</span>
-          <span id="gm-duck-blue" class="duck-val blue">0</span>
-          <button class="btn-duck blue" onclick="addDuck('blue')">+1 🦆 Blue</button>
+          <div class="duck-team-col">
+            <button class="btn-duck red" onclick="addDuck('red')">+1</button>
+            <span id="gm-duck-red" class="duck-val red">0</span>
+            <button class="btn-duck-sub red" onclick="removeDuck('red')">-1</button>
+          </div>
+          <span class="duck-label">🦆</span>
+          <div class="duck-team-col">
+            <button class="btn-duck blue" onclick="addDuck('blue')">+1</button>
+            <span id="gm-duck-blue" class="duck-val blue">0</span>
+            <button class="btn-duck-sub blue" onclick="removeDuck('blue')">-1</button>
+          </div>
         </div>
       </div>
     </div>

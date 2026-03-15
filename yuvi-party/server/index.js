@@ -91,6 +91,24 @@ app.get('/api/videos/preset', (req, res) => {
   }
 });
 
+// List avatar videos from disk
+app.get('/api/videos/avatars', (req, res) => {
+  try {
+    const files = fs.readdirSync(avatarsDir).filter(f => f.match(/\.(mp4|webm|mov)$/i));
+    res.json(files.map(f => {
+      // Extract readable name: "avatar-captain-whiskers-1234567.mp4" → "Captain Whiskers"
+      let name = f.replace(/\.[^/.]+$/, '');          // strip extension
+      name = name.replace(/^(avatar|raw|celebration)-/, ''); // strip prefix
+      name = name.replace(/-\d{10,}$/, '');            // strip trailing timestamp
+      name = name.replace(/[-_]/g, ' ').trim();        // dashes to spaces
+      name = name.replace(/\b\w/g, c => c.toUpperCase()); // title case
+      return { name: name || f, path: `/assets/videos/avatars/${f}`, filename: f };
+    }));
+  } catch (e) {
+    res.json([]);
+  }
+});
+
 // Avatar upload endpoint
 app.post('/api/avatar/upload', upload.single('avatar'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
@@ -158,6 +176,33 @@ io.on('connection', (socket) => {
     if (callback) callback(state.getAvailableAnimals());
   });
 
+  // ── Team Name Management ──
+  socket.on('team:rename', (data) => {
+    try {
+      const { team, name } = data;
+      if (!['red', 'blue'].includes(team)) return;
+      if (!name || typeof name !== 'string') return;
+      state.teamNames[team] = name.trim().slice(0, 30);
+      io.emit('team:renamed', state.teamNames);
+    } catch (err) {
+      console.error('[Team] Rename error:', err.message);
+    }
+  });
+
+  // ── Character Name Management ──
+  socket.on('player:setCharacterName', (data, callback) => {
+    try {
+      const { playerId, characterName } = data;
+      const player = state.setCharacterName(playerId, characterName);
+      io.emit('player:characterNameUpdated', { playerId, characterName: player.characterName });
+      io.emit('state:sync', state.getFullState());
+      if (callback) callback({ success: true });
+    } catch (err) {
+      console.error('[Player] Character name error:', err.message);
+      if (callback) callback({ success: false, error: err.message });
+    }
+  });
+
   // ── Score Management ──
   socket.on('score:update', (data) => {
     try {
@@ -168,10 +213,20 @@ io.on('connection', (socket) => {
     }
   });
 
-  // ── Duck Tracking (also adds 1 point) ──
+  // ── Duck Tracking (also adds/removes 1 point) ──
   socket.on('duck:add', (data) => {
     try {
       const { duckCounts, scores } = state.addDuck(data.team);
+      io.emit('duck:updated', duckCounts);
+      io.emit('score:updated', scores);
+    } catch (err) {
+      console.error('[Duck] Error:', err.message);
+    }
+  });
+
+  socket.on('duck:remove', (data) => {
+    try {
+      const { duckCounts, scores } = state.removeDuck(data.team);
       io.emit('duck:updated', duckCounts);
       io.emit('score:updated', scores);
     } catch (err) {
@@ -246,7 +301,8 @@ io.on('connection', (socket) => {
       io.emit('avatar:generating', { playerId, playerName: player.name });
 
       // Generate video and post-process with rembg for transparent background
-      const { videoPath: generatedPath } = await generateAvatarVideo(imagePath, apiKey, avatarsDir, player.animal);
+      const videoName = player.characterName || player.name;
+      const { videoPath: generatedPath } = await generateAvatarVideo(imagePath, apiKey, avatarsDir, player.animal, videoName);
       const videoFilename = path.basename(generatedPath);
 
       const publicVideoPath = `/assets/videos/avatars/${videoFilename}`;

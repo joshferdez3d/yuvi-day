@@ -283,8 +283,8 @@ select.input {
 
 .player-item {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 6px;
   padding: 12px;
   background: #1e1e1e;
   border-radius: 10px;
@@ -293,6 +293,12 @@ select.input {
 
 .player-item.red { border-left-color: #dc2828; }
 .player-item.blue { border-left-color: #2864dc; }
+
+.p-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 
 .player-item .p-emoji { font-size: 24px; }
 .player-item .p-name { flex: 1; font-weight: 600; }
@@ -307,6 +313,59 @@ select.input {
   padding: 4px 8px;
 }
 .player-item .p-remove:active { color: #f44336; }
+
+.p-character-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 36px;
+}
+
+.p-character-input {
+  flex: 1;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #ddd;
+  font-size: 13px;
+  font-family: inherit;
+  font-style: italic;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.p-character-input:focus {
+  border-color: rgba(255,215,0,0.5);
+  background: rgba(255,255,255,0.1);
+  font-style: normal;
+}
+
+.p-character-input::placeholder {
+  color: #555;
+  font-style: italic;
+}
+
+.p-char-save {
+  background: #4CAF50;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.p-char-save:active { filter: brightness(0.85); }
+
+.p-char-set {
+  color: #4CAF50;
+  font-size: 14px;
+  font-weight: 700;
+}
 
 /* ─── Camera ─── */
 .camera-area {
@@ -394,6 +453,33 @@ select.input {
 
 .score-card h3 { font-size: 16px; margin-bottom: 12px; }
 
+.team-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.team-color-dot { font-size: 18px; }
+
+.team-name-input {
+  flex: 1;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.team-name-input:focus {
+  outline: none;
+  border-color: rgba(255,215,0,0.5);
+  background: rgba(255,255,255,0.15);
+}
+
 .score-display {
   display: flex;
   align-items: center;
@@ -461,17 +547,29 @@ select.input {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 24px;
   padding: 16px;
   background: #1e1e1e;
   border-radius: 14px;
 }
 
+.duck-team-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.duck-label {
+  font-size: 32px;
+}
+
 .btn-duck {
-  padding: 12px 16px;
+  width: 56px;
+  height: 40px;
   border: none;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
@@ -482,8 +580,25 @@ select.input {
 .btn-duck.blue { background: #1565C0; }
 .btn-duck:active { filter: brightness(0.85); }
 
+.btn-duck-sub {
+  width: 56px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  color: #fff;
+  opacity: 0.6;
+}
+
+.btn-duck-sub.red { background: #8b1a1a; }
+.btn-duck-sub.blue { background: #0d47a1; }
+.btn-duck-sub:active { filter: brightness(0.85); opacity: 1; }
+
 .duck-val {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 900;
   min-width: 30px;
   text-align: center;
@@ -491,7 +606,6 @@ select.input {
 
 .duck-val.red { color: #ff6b6b; }
 .duck-val.blue { color: #6bb3ff; }
-.duck-sep { color: #555; font-size: 18px; }
 
 /* ─── Game Control List ─── */
 .game-control-list {

@@ -1,4 +1,46 @@
 // ─── TV Display App ─────────────────────────────────────
+
+// ─── Fullscreen ───
+function goFullscreen() {
+  const el = document.documentElement;
+  const rfs = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+  if (rfs) rfs.call(el);
+}
+
+// ─── Background Music ───
+const BGM_TRACKS = ['/tv/YuviDay.mp3', '/tv/YuviDay2.mp3'];
+let bgmAudio = null;
+let bgmIndex = 0;
+let bgmStarted = false;
+
+function startBgm() {
+  if (bgmStarted) return;
+  bgmStarted = true;
+  playNextBgmTrack();
+}
+
+function playNextBgmTrack() {
+  bgmAudio = new Audio(BGM_TRACKS[bgmIndex]);
+  bgmAudio.volume = 0.4;
+  bgmAudio.addEventListener('ended', () => {
+    bgmIndex = (bgmIndex + 1) % BGM_TRACKS.length;
+    playNextBgmTrack();
+  });
+  bgmAudio.addEventListener('error', () => {
+    // If track fails to load (e.g. file missing), skip to next
+    bgmIndex = (bgmIndex + 1) % BGM_TRACKS.length;
+    setTimeout(playNextBgmTrack, 1000);
+  });
+  bgmAudio.play().catch(() => {
+    // Autoplay blocked — wait for user interaction
+    bgmStarted = false;
+  });
+}
+
+// Browsers block autoplay until user interacts — start on first click/tap
+document.addEventListener('click', () => startBgm(), { once: true });
+document.addEventListener('touchstart', () => startBgm(), { once: true });
+
 const socket = io();
 
 const ANIMAL_EMOJIS = {
@@ -14,20 +56,42 @@ let wrEventBannerTimeout = null;
 
 // Game node positions on the map (x, y in SVG viewBox coordinates 1920x880)
 const GAME_NODES = [
-  { id: 'game-1', x: 280,  y: 520, name: 'Find Baby\nDucks', icon: '🦆' },
-  { id: 'game-2', x: 640,  y: 230, name: 'Thirsty\nCrow', icon: '🐦' },
-  { id: 'game-3', x: 1000, y: 480, name: 'Hungry\nCroc', icon: '🐊' },
-  { id: 'game-4', x: 1300, y: 220, name: 'Mystery\nGame', icon: '🎭' },
-  { id: 'game-5', x: 1620, y: 460, name: 'Animal\nDerby', icon: '🏇' },
+  { id: 'game-1', x: 360, y: 600, name: 'Find the\nDucks', icon: '🦆' },
+  { id: 'game-2', x: 710, y: 230, name: 'Thirsty\nCrow', icon: '🐦' },
+  { id: 'game-3', x: 960, y: 550, name: 'Ostrich\nRace', icon: '🥚' },
+  { id: 'game-4', x: 1340, y: 710, name: 'Hungry\nCroc', icon: '🐊' },
+  { id: 'game-5', x: 1630, y: 300, name: 'Wild\nRun', icon: '🏇' },
+  { id: 'game-6', x: 1300, y: 400, name: 'Pinata', icon: '🪅' },
 ];
 
-// Character emoji placeholders near each node (will be replaced with images later)
+// Character images near each node (multiple images per node supported)
 const CHARACTER_DATA = [
-  { emoji: '🦆', size: 60, offsetX: -120, offsetY: -20 },
-  { emoji: '🐦', size: 55, offsetX: 10, offsetY: -100 },
-  { emoji: '🐊', size: 60, offsetX: 110, offsetY: -10 },
-  { emoji: '🎭', size: 55, offsetX: -10, offsetY: -100 },
-  { emoji: '🏇', size: 55, offsetX: 110, offsetY: -30 },
+  // game-1: Find the Ducks — two ducks side by side
+  { images: [
+    { src: '/tv/duck1.png', w: 130, h: 146, offsetX: -65, offsetY: -120 },
+    { src: '/tv/duck2.png', w: 130, h: 146, offsetX: 65,  offsetY: -115 },
+  ]},
+  // game-2: Thirsty Crow
+  { images: [
+    { src: '/tv/crow.png', w: 130, h: 130, offsetX: 0, offsetY: -120 },
+  ]},
+  // game-3: Ostrich Race — red and blue ostriches side by side
+  { images: [
+    { src: '/tv/ostrichRed.png',  w: 110, h: 148, offsetX: -60, offsetY: -125 },
+    { src: '/tv/ostrichBlue.png', w: 110, h: 148, offsetX: 60,  offsetY: -125 },
+  ]},
+  // game-4: Hungry Croc
+  { images: [
+    { src: '/tv/croc.png', w: 145, h: 80, offsetX: 0, offsetY: -90 },
+  ]},
+  // game-5: Wild Run
+  { images: [
+    { src: '/tv/wildrun.png', w: 100, h: 105, offsetX: 0, offsetY: -110 },
+  ]},
+  // game-6: Pinata
+  { images: [
+    { src: '/tv/pinata.png', w: 115, h: 115, offsetX: 0, offsetY: -115 },
+  ]},
 ];
 
 // Stump image dimensions (in SVG units)
@@ -36,7 +100,7 @@ const STUMP_H = 95;
 
 // Paths connecting nodes (serpentine route)
 const NODE_PATHS = [
-  [0, 1], [1, 2], [2, 3], [3, 4]
+  [0, 1], [1, 2], [2, 3], [3, 4], [4, 5]
 ];
 
 let gameState = null;
@@ -45,56 +109,8 @@ let animationFrameId = null;
 
 // ─── Initialize ─────────────────────────────────────────
 function init() {
-  drawMapPaths();
   drawGameNodes();
   drawCharacters();
-  loadQRCode();
-}
-
-// ─── Draw Trail Paths Between Nodes ─────────────────────
-function drawMapPaths() {
-  const pathsGroup = document.getElementById('map-paths');
-  pathsGroup.innerHTML = '';
-
-  NODE_PATHS.forEach(([fromIdx, toIdx]) => {
-    const from = GAME_NODES[fromIdx];
-    const to = GAME_NODES[toIdx];
-
-    // Curved path between nodes
-    const midX = (from.x + to.x) / 2;
-    const midY = (from.y + to.y) / 2 - 40;
-
-    const d = `M ${from.x} ${from.y} Q ${midX} ${midY} ${to.x} ${to.y}`;
-
-    // Trail shadow (wider, darker)
-    const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    shadow.setAttribute('d', d);
-    shadow.setAttribute('stroke', 'rgba(60,30,10,0.25)');
-    shadow.setAttribute('stroke-width', '14');
-    shadow.setAttribute('fill', 'none');
-    shadow.setAttribute('stroke-linecap', 'round');
-    pathsGroup.appendChild(shadow);
-
-    // Main trail path (tan/dirt colored, dashed)
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('stroke', 'rgba(180,140,80,0.45)');
-    path.setAttribute('stroke-width', '8');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke-dasharray', '18,10');
-    path.setAttribute('stroke-linecap', 'round');
-    pathsGroup.appendChild(path);
-
-    // Dotted center line (lighter)
-    const dots = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    dots.setAttribute('d', d);
-    dots.setAttribute('stroke', 'rgba(255,220,150,0.3)');
-    dots.setAttribute('stroke-width', '3');
-    dots.setAttribute('fill', 'none');
-    dots.setAttribute('stroke-dasharray', '4,14');
-    dots.setAttribute('stroke-linecap', 'round');
-    pathsGroup.appendChild(dots);
-  });
 }
 
 // ─── Draw Game Nodes (Stumps) ───────────────────────────
@@ -141,16 +157,6 @@ function drawGameNodes() {
     stump.setAttribute('filter', 'url(#shadow-soft)');
     g.appendChild(stump);
 
-    // Game icon on top of stump
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    icon.setAttribute('y', '-5');
-    icon.setAttribute('text-anchor', 'middle');
-    icon.setAttribute('font-size', '38');
-    icon.setAttribute('class', 'node-icon');
-    icon.setAttribute('filter', 'url(#shadow-text)');
-    icon.textContent = node.icon;
-    g.appendChild(icon);
-
     // Name label (below stump, on a wooden sign style)
     const nameLines = node.name.split('\n');
 
@@ -186,30 +192,31 @@ function drawGameNodes() {
   });
 }
 
-// ─── Draw Character Placeholders Near Nodes ─────────────
+// ─── Draw Character Images Near Nodes ────────────────────
 function drawCharacters() {
   const charsGroup = document.getElementById('map-characters');
   charsGroup.innerHTML = '';
 
   GAME_NODES.forEach((node, idx) => {
     const charData = CHARACTER_DATA[idx];
-    if (!charData) return;
+    if (!charData || !charData.images) return;
 
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'map-character');
-    g.setAttribute('id', `char-${node.id}`);
+    charData.images.forEach((img, imgIdx) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'map-character');
+      g.setAttribute('id', `char-${node.id}-${imgIdx}`);
 
-    // Character emoji (placeholder — will be replaced with images)
-    const emoji = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    emoji.setAttribute('x', String(node.x + charData.offsetX));
-    emoji.setAttribute('y', String(node.y + charData.offsetY));
-    emoji.setAttribute('text-anchor', 'middle');
-    emoji.setAttribute('font-size', String(charData.size));
-    emoji.setAttribute('filter', 'url(#shadow-text)');
-    emoji.textContent = charData.emoji;
-    g.appendChild(emoji);
+      const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      image.setAttribute('href', img.src);
+      image.setAttribute('x', String(node.x + img.offsetX - img.w / 2));
+      image.setAttribute('y', String(node.y + img.offsetY - img.h / 2));
+      image.setAttribute('width', String(img.w));
+      image.setAttribute('height', String(img.h));
+      image.setAttribute('filter', 'url(#shadow-soft)');
+      g.appendChild(image);
 
-    charsGroup.appendChild(g);
+      charsGroup.appendChild(g);
+    });
   });
 }
 
@@ -285,112 +292,79 @@ function updateNodeVisual(gameId, status, winnerTeam) {
   }
 }
 
-// ─── Player Tokens ──────────────────────────────────────
+// ─── Team Tokens ────────────────────────────────────────
+// Two tokens (red & blue) placed on the active game node.
+// The leading team's token is larger; tied → same size.
+const BASE_TOKEN_R = 28;   // base circle radius
+const MAX_TOKEN_R = 44;    // max radius when far ahead
+let _lastActiveGameId = null; // remember last active node so tokens don't reset
+
 function renderTokens(players, activeGameId) {
   const tokensGroup = document.getElementById('player-tokens');
+  const scores = gameState ? gameState.scores : { red: 0, blue: 0 };
+  const teamNames = gameState ? gameState.teamNames : { red: 'Red Team', blue: 'Blue Team' };
+
+  // Track the last active game so tokens stay put after completion
+  if (activeGameId) _lastActiveGameId = activeGameId;
+  const nodeId = activeGameId || _lastActiveGameId;
 
   // Find target node position
-  let targetNode = GAME_NODES[0]; // default to first node
-  if (activeGameId) {
-    targetNode = GAME_NODES.find(n => n.id === activeGameId) || GAME_NODES[0];
+  let targetNode = GAME_NODES[0];
+  if (nodeId) {
+    targetNode = GAME_NODES.find(n => n.id === nodeId) || GAME_NODES[0];
   }
 
-  // Arrange tokens — red on left side, blue on right side of the stump
-  const redPlayers = players.filter(p => p.team === 'red');
-  const bluePlayers = players.filter(p => p.team === 'blue');
-  const allPlayers = [...redPlayers, ...bluePlayers];
+  // Compute radii — leading team grows, trailing shrinks slightly
+  const diff = scores.red - scores.blue;
+  const scaleFactor = Math.min(Math.abs(diff) * 1.5, MAX_TOKEN_R - BASE_TOKEN_R);
+  const redR  = BASE_TOKEN_R + (diff > 0 ?  scaleFactor : diff < 0 ? -scaleFactor * 0.3 : 0);
+  const blueR = BASE_TOKEN_R + (diff < 0 ?  scaleFactor : diff > 0 ? -scaleFactor * 0.3 : 0);
 
-  allPlayers.forEach((player, index) => {
-    let tokenG = tokensGroup.querySelector(`#token-${player.id}`);
+  const teams = [
+    { id: 'team-red',  img: '/tv/redToken.png',  label: teamNames.red,  score: scores.red,  r: Math.max(20, redR),  offsetX: -35, offsetY: -30 },
+    { id: 'team-blue', img: '/tv/blueToken.png', label: teamNames.blue, score: scores.blue, r: Math.max(20, blueR), offsetX:  35, offsetY: -30 },
+  ];
+
+  teams.forEach(team => {
+    const tx = targetNode.x + team.offsetX;
+    const ty = targetNode.y + team.offsetY;
+    let tokenG = tokensGroup.querySelector(`#token-${team.id}`);
     const isNew = !tokenG;
-
-    // Position: spread tokens around the stump in two arcs (red left, blue right)
-    const isRed = player.team === 'red';
-    const teamPlayers = isRed ? redPlayers : bluePlayers;
-    const teamIndex = teamPlayers.indexOf(player);
-    const teamCount = teamPlayers.length;
-
-    // Arc angle range for each team
-    const centerAngle = isRed ? -Math.PI * 0.75 : -Math.PI * 0.25;
-    const spread = Math.min(Math.PI * 0.5, teamCount * 0.35);
-    const startAngle = centerAngle - spread / 2;
-    const angleStep = teamCount > 1 ? spread / (teamCount - 1) : 0;
-    const angle = startAngle + teamIndex * angleStep;
-    const radius = 115 + Math.floor(teamIndex / 4) * 55;
-
-    const tx = targetNode.x + Math.cos(angle) * radius;
-    const ty = targetNode.y + Math.sin(angle) * radius;
+    const size = team.r * 2;
 
     if (isNew) {
       tokenG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      tokenG.setAttribute('id', `token-${player.id}`);
+      tokenG.setAttribute('id', `token-${team.id}`);
 
-      // Drop shadow
-      const shadowCirc = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-      shadowCirc.setAttribute('cx', '0');
-      shadowCirc.setAttribute('cy', '28');
-      shadowCirc.setAttribute('rx', '18');
-      shadowCirc.setAttribute('ry', '6');
-      shadowCirc.setAttribute('fill', 'rgba(0,0,0,0.3)');
-      tokenG.appendChild(shadowCirc);
-
-      // Border circle (team color)
-      const border = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      border.setAttribute('r', '26');
-      border.setAttribute('fill', player.team === 'red' ? '#dc2828' : '#2864dc');
-      border.setAttribute('stroke', player.team === 'red' ? '#ff6b6b' : '#6bb3ff');
-      border.setAttribute('stroke-width', '2');
-      border.setAttribute('class', 'token-border');
-      tokenG.appendChild(border);
-
-      // Inner circle (wooden/earthy tone)
-      const innerCirc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      innerCirc.setAttribute('r', '22');
-      innerCirc.setAttribute('fill', '#2a1a0a');
-      tokenG.appendChild(innerCirc);
-
-      // Animal emoji
-      const emoji = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      emoji.setAttribute('y', '8');
-      emoji.setAttribute('text-anchor', 'middle');
-      emoji.setAttribute('font-size', '24');
-      emoji.textContent = player.emoji || ANIMAL_EMOJIS[player.animal] || '❓';
-      tokenG.appendChild(emoji);
-
-      // Player name label
-      const nameLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      nameLabel.setAttribute('y', '44');
-      nameLabel.setAttribute('text-anchor', 'middle');
-      nameLabel.setAttribute('fill', '#fff');
-      nameLabel.setAttribute('font-size', '12');
-      nameLabel.setAttribute('font-weight', '700');
-      nameLabel.setAttribute('font-family', 'Segoe UI, system-ui, sans-serif');
-      nameLabel.setAttribute('filter', 'url(#shadow-text)');
-      nameLabel.textContent = player.name.length > 10 ? player.name.slice(0, 9) + '…' : player.name;
-      tokenG.appendChild(nameLabel);
+      // Token image
+      const img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      img.setAttribute('class', 'token-img');
+      img.setAttribute('href', team.img);
+      img.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      tokenG.appendChild(img);
 
       tokensGroup.appendChild(tokenG);
 
       // Appear animation
-      tokenG.style.transformOrigin = 'center';
       tokenG.setAttribute('transform', `translate(${tx}, ${ty}) scale(0)`);
       requestAnimationFrame(() => {
         tokenG.setAttribute('transform', `translate(${tx}, ${ty}) scale(1)`);
       });
     }
 
+    // Update sizes and content (works for both new and existing)
+    const img = tokenG.querySelector('.token-img');
+    img.setAttribute('x', String(-size / 2));
+    img.setAttribute('y', String(-size / 2));
+    img.setAttribute('width', String(size));
+    img.setAttribute('height', String(size));
+
     // Animate to position
     animateTokenTo(tokenG, tx, ty);
   });
 
-  // Remove tokens for players that no longer exist
-  const existingTokens = tokensGroup.querySelectorAll('[id^="token-"]');
-  existingTokens.forEach(el => {
-    const id = el.id.replace('token-', '');
-    if (!players.find(p => p.id === id)) {
-      el.remove();
-    }
-  });
+  // Clean up any old per-player tokens from before
+  tokensGroup.querySelectorAll('[id^="token-"]:not(#token-team-red):not(#token-team-blue)').forEach(el => el.remove());
 }
 
 function animateTokenTo(tokenG, targetX, targetY) {
@@ -451,6 +425,14 @@ function updateScores(scores) {
   }
 }
 
+// ─── Team Names ─────────────────────────────────────────
+function updateTeamNames(teamNames) {
+  const redLabel = document.getElementById('red-team-label');
+  const blueLabel = document.getElementById('blue-team-label');
+  if (redLabel) redLabel.textContent = teamNames.red.toUpperCase();
+  if (blueLabel) blueLabel.textContent = teamNames.blue.toUpperCase();
+}
+
 // ─── Duck Counter ───────────────────────────────────────
 function updateDucks(counts) {
   document.getElementById('duck-red').textContent = counts.red;
@@ -486,6 +468,7 @@ function playFullscreenVideo(videoPath) {
 function playAvatarVideo(videoPath) {
   const overlay = document.getElementById('avatar-video-overlay');
   const player = document.getElementById('avatar-video-player');
+  let loopsLeft = 1; // play twice total
 
   player.src = videoPath;
   player.load();
@@ -494,7 +477,13 @@ function playAvatarVideo(videoPath) {
   player.play().catch(err => console.error('Avatar video play failed:', err));
 
   player.onended = () => {
-    stopAvatarVideo();
+    if (loopsLeft > 0) {
+      loopsLeft--;
+      player.currentTime = 0;
+      player.play().catch(() => stopAvatarVideo());
+    } else {
+      stopAvatarVideo();
+    }
   };
 }
 
@@ -572,23 +561,15 @@ function showConfetti(teamColor) {
   animate();
 }
 
-// ─── QR Code ────────────────────────────────────────────
-async function loadQRCode() {
-  try {
-    const res = await fetch('/api/qr');
-    const data = await res.json();
-    document.getElementById('qr-img').src = data.qr;
-  } catch (e) {
-    console.log('QR code not available');
-    document.getElementById('qr-overlay').style.display = 'none';
-  }
-}
 
 // ─── Socket Events ──────────────────────────────────────
+let _tvInitialized = false;
+
 socket.on('state:sync', (state) => {
   gameState = state;
   updateScores(state.scores);
   updateDucks(state.duckCounts);
+  if (state.teamNames) updateTeamNames(state.teamNames);
 
   // Update all game nodes
   state.games.forEach(game => {
@@ -599,14 +580,24 @@ socket.on('state:sync', (state) => {
   renderTokens(state.players, state.activeGameId);
 
   // Only auto-play video on initial connect (not on every sync)
-  if (!gameState._initialized && state.currentVideo) {
+  if (!_tvInitialized && state.currentVideo) {
     playVideo(state.currentVideo);
   }
-  gameState._initialized = true;
+  _tvInitialized = true;
 });
 
 socket.on('score:updated', (scores) => {
+  if (gameState) gameState.scores = scores;
   updateScores(scores);
+  // Re-render tokens so sizes reflect new scores
+  if (gameState) renderTokens(gameState.players, gameState.activeGameId);
+});
+
+socket.on('team:renamed', (teamNames) => {
+  if (gameState) gameState.teamNames = teamNames;
+  updateTeamNames(teamNames);
+  // Re-render tokens so team names update
+  if (gameState) renderTokens(gameState.players, gameState.activeGameId);
 });
 
 socket.on('duck:updated', (counts) => {
@@ -650,14 +641,19 @@ socket.on('video:stop', () => {
 socket.on('player:added', (player) => {
   if (gameState) {
     gameState.players.push(player);
-    renderTokens(gameState.players, gameState.activeGameId);
   }
 });
 
 socket.on('player:removed', ({ playerId }) => {
   if (gameState) {
     gameState.players = gameState.players.filter(p => p.id !== playerId);
-    renderTokens(gameState.players, gameState.activeGameId);
+  }
+});
+
+socket.on('player:characterNameUpdated', ({ playerId, characterName }) => {
+  if (gameState) {
+    const player = gameState.players.find(p => p.id === playerId);
+    if (player) player.characterName = characterName;
   }
 });
 
