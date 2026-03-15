@@ -230,9 +230,14 @@
             <div id="wr-events-list" class="wr-events-list"></div>
           </div>
 
-          <button class="btn-primary" onclick="wrAdvanceTurn()" id="btn-next-turn" style="margin-top:14px; background:#FF9800;">
-            ⏭ Next Turn
-          </button>
+          <div style="display:flex; gap:8px; margin-top:14px;">
+            <button class="btn-primary" onclick="wrAdvanceTurn()" id="btn-next-turn" style="flex:1; background:#FF9800;">
+              ⏭ Next Turn
+            </button>
+            <button class="btn-primary" id="btn-wr-pause" onclick="wrPauseGame()" style="background:#555;">
+              ⏸ Pause
+            </button>
+          </div>
 
           <h2 style="margin-top:20px">Player Positions</h2>
           <div id="wr-positions" class="wr-positions-list"></div>

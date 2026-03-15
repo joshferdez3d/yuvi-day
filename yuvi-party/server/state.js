@@ -4,13 +4,13 @@ const { v4: uuidv4 } = require('crypto');
 const ANIMALS = [
   'penguin', 'koala', 'monkey', 'hippo', 'gorilla',
   'giraffe', 'tiger', 'leopard', 'lion', 'elephant',
-  'fox', 'snake', 'deer', 'raccoon'
+  'fox', 'croc', 'deer', 'raccoon'
 ];
 
 const ANIMAL_EMOJIS = {
   penguin: '🐧', koala: '🐨', monkey: '🐵', hippo: '🦛', gorilla: '🦍',
   giraffe: '🦒', tiger: '🐯', leopard: '🐆', lion: '🦁', elephant: '🐘',
-  fox: '🦊', snake: '🐍', deer: '🦌', raccoon: '🦝'
+  fox: '🦊', croc: '🐊', deer: '🦌', raccoon: '🦝'
 };
 
 const GAMES = [
@@ -126,6 +126,15 @@ class GameState {
     if (this.activeGameId === gameId) {
       this.activeGameId = null;
     }
+    return game;
+  }
+
+  resetGame(gameId) {
+    const game = this.games.find(g => g.id === gameId);
+    if (!game) throw new Error('Game not found');
+    game.status = 'active';
+    game.winnerTeam = null;
+    this.activeGameId = gameId;
     return game;
   }
 

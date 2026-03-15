@@ -374,6 +374,9 @@ function rollDice() {
   const btnRoll = document.getElementById('btn-roll');
   btnRoll.disabled = true;
 
+  // Notify TV to start dice animation immediately
+  socket.emit('wildrun:rolling', { playerId: myPlayerId });
+
   // Rolling animation
   diceFace.className = 'dice-face rolling';
   let rollCount = 0;

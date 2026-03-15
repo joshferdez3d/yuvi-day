@@ -1,10 +1,29 @@
 // ─── TV Display App ─────────────────────────────────────
 
+// ─── User Interaction Tracker ───
+// Browsers block autoplay with sound until the user interacts with the page.
+let userHasInteracted = false;
+let pendingVideoPath = null;
+let pendingVideoFreeze = false;
+
+document.addEventListener('click', () => { userHasInteracted = true; }, { once: false });
+document.addEventListener('keydown', () => { userHasInteracted = true; }, { once: false });
+
 // ─── Fullscreen ───
 function goFullscreen() {
+  userHasInteracted = true;
   const el = document.documentElement;
   const rfs = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
   if (rfs) rfs.call(el);
+
+  // If a video was queued while waiting for interaction, play it now
+  if (pendingVideoPath) {
+    const vp = pendingVideoPath;
+    const freeze = pendingVideoFreeze;
+    pendingVideoPath = null;
+    pendingVideoFreeze = false;
+    playFullscreenVideo(vp, freeze);
+  }
 }
 
 // ─── Background Music ───
@@ -37,6 +56,21 @@ function playNextBgmTrack() {
   });
 }
 
+function pauseBgm() {
+  if (bgmAudio && !bgmAudio.paused) bgmAudio.pause();
+}
+
+function resumeBgm() {
+  if (!bgmStarted || !bgmAudio) return;
+  // If the track ended while paused, start next track
+  if (bgmAudio.ended) {
+    bgmIndex = (bgmIndex + 1) % BGM_TRACKS.length;
+    playNextBgmTrack();
+  } else {
+    bgmAudio.play().catch(() => {});
+  }
+}
+
 // Browsers block autoplay until user interacts — start on first click/tap
 document.addEventListener('click', () => startBgm(), { once: true });
 document.addEventListener('touchstart', () => startBgm(), { once: true });
@@ -46,12 +80,43 @@ const socket = io();
 const ANIMAL_EMOJIS = {
   penguin: '🐧', koala: '🐨', monkey: '🐵', hippo: '🦛', gorilla: '🦍',
   giraffe: '🦒', tiger: '🐯', leopard: '🐆', lion: '🦁', elephant: '🐘',
-  fox: '🦊', snake: '🐍', deer: '🦌', raccoon: '🦝'
+  fox: '🦊', croc: '🐊', deer: '🦌', raccoon: '🦝'
 };
+
+// Animal icon filenames (mapped to match actual files in /assets/animal-icons/)
+const ANIMAL_ICONS = {
+  penguin: 'penguinFace.png', koala: 'koalaFace.png', monkey: 'monkeyFace.png',
+  hippo: 'hippoFace.png', gorilla: 'gorillaFace.png', giraffe: 'giraffeFace.png',
+  tiger: 'tigerFace.png', leopard: 'leopardFace.png', lion: 'lionFace.png',
+  elephant: 'elephantFace.png', fox: 'foxFace.png', croc: 'CrocFace.png',
+  deer: 'deerFace.png', raccoon: 'raccoonFace.png'
+};
+
+function getAnimalIconUrl(animal) {
+  const file = ANIMAL_ICONS[animal];
+  return file ? `/assets/animal-icons/${file}` : null;
+}
+
+function renderTeamAnimals(players) {
+  const redContainer = document.getElementById('red-team-animals');
+  const blueContainer = document.getElementById('blue-team-animals');
+
+  const redPlayers = players.filter(p => p.team === 'red');
+  const bluePlayers = players.filter(p => p.team === 'blue');
+
+  redContainer.innerHTML = redPlayers.map(p => {
+    const url = getAnimalIconUrl(p.animal);
+    return url ? `<img class="team-animal-icon" src="${url}" alt="${p.animal}" title="${p.name}">` : '';
+  }).join('');
+
+  blueContainer.innerHTML = bluePlayers.map(p => {
+    const url = getAnimalIconUrl(p.animal);
+    return url ? `<img class="team-animal-icon" src="${url}" alt="${p.animal}" title="${p.name}">` : '';
+  }).join('');
+}
 
 let wrAnimalsData = null;
 let wrState = null;
-let wrBoardDrawn = false;
 let wrEventBannerTimeout = null;
 
 // Game node positions on the map (x, y in SVG viewBox coordinates 1920x880)
@@ -67,31 +132,43 @@ const GAME_NODES = [
 // Character images near each node (multiple images per node supported)
 const CHARACTER_DATA = [
   // game-1: Find the Ducks — two ducks side by side
-  { images: [
-    { src: '/tv/duck1.png', w: 130, h: 146, offsetX: -65, offsetY: -120 },
-    { src: '/tv/duck2.png', w: 130, h: 146, offsetX: 65,  offsetY: -115 },
-  ]},
+  {
+    images: [
+      { src: '/tv/duck1.png', w: 130, h: 146, offsetX: -65, offsetY: -120 },
+      { src: '/tv/duck2.png', w: 130, h: 146, offsetX: 65, offsetY: -115 },
+    ]
+  },
   // game-2: Thirsty Crow
-  { images: [
-    { src: '/tv/crow.png', w: 130, h: 130, offsetX: 0, offsetY: -120 },
-  ]},
+  {
+    images: [
+      { src: '/tv/crow.png', w: 130, h: 130, offsetX: 0, offsetY: -120 },
+    ]
+  },
   // game-3: Ostrich Race — red and blue ostriches side by side
-  { images: [
-    { src: '/tv/ostrichRed.png',  w: 110, h: 148, offsetX: -60, offsetY: -125 },
-    { src: '/tv/ostrichBlue.png', w: 110, h: 148, offsetX: 60,  offsetY: -125 },
-  ]},
+  {
+    images: [
+      { src: '/tv/ostrichRed.png', w: 110, h: 148, offsetX: -60, offsetY: -125 },
+      { src: '/tv/ostrichBlue.png', w: 110, h: 148, offsetX: 60, offsetY: -125 },
+    ]
+  },
   // game-4: Hungry Croc
-  { images: [
-    { src: '/tv/croc.png', w: 145, h: 80, offsetX: 0, offsetY: -90 },
-  ]},
+  {
+    images: [
+      { src: '/tv/croc.png', w: 145, h: 80, offsetX: 0, offsetY: -90 },
+    ]
+  },
   // game-5: Wild Run
-  { images: [
-    { src: '/tv/wildrun.png', w: 100, h: 105, offsetX: 0, offsetY: -110 },
-  ]},
+  {
+    images: [
+      { src: '/tv/wildrun.png', w: 100, h: 105, offsetX: 0, offsetY: -110 },
+    ]
+  },
   // game-6: Pinata
-  { images: [
-    { src: '/tv/pinata.png', w: 115, h: 115, offsetX: 0, offsetY: -115 },
-  ]},
+  {
+    images: [
+      { src: '/tv/pinata.png', w: 115, h: 115, offsetX: 0, offsetY: -115 },
+    ]
+  },
 ];
 
 // Stump image dimensions (in SVG units)
@@ -229,8 +306,10 @@ function updateNodeVisual(gameId, status, winnerTeam) {
   const stumpImg = g.querySelector('.stump-img');
   const nameBg = g.querySelector('.node-name-bg');
 
-  // Remove all state classes
+  // Remove all state classes and old completion flag
   g.classList.remove('active', 'completed', 'locked');
+  const oldFlag = g.querySelector('.completion-flag');
+  if (oldFlag) oldFlag.remove();
 
   if (status === 'active') {
     g.classList.add('active');
@@ -238,6 +317,7 @@ function updateNodeVisual(gameId, status, winnerTeam) {
     if (glowRing) {
       glowRing.setAttribute('stroke', '#ffd700');
       glowRing.setAttribute('stroke-width', '4');
+      glowRing.style.opacity = '1';
     }
     // Apply gold glow filter to stump
     if (stumpImg) stumpImg.setAttribute('filter', 'url(#glow-gold)');
@@ -251,6 +331,7 @@ function updateNodeVisual(gameId, status, winnerTeam) {
     g.classList.add('completed');
     const filterName = winnerTeam === 'red' ? 'url(#glow-red)' : 'url(#glow-blue)';
     const color = winnerTeam === 'red' ? '#ff4444' : '#4488ff';
+    const bgColor = winnerTeam === 'red' ? 'rgba(180,30,30,0.9)' : 'rgba(30,60,180,0.9)';
     // Team color glow
     if (glowRing) {
       glowRing.setAttribute('stroke', color);
@@ -258,20 +339,11 @@ function updateNodeVisual(gameId, status, winnerTeam) {
       glowRing.style.opacity = '0.7';
     }
     if (stumpImg) stumpImg.setAttribute('filter', filterName);
+    // Color the name card with the winning team's color
     if (nameBg) {
+      nameBg.setAttribute('fill', bgColor);
       nameBg.setAttribute('stroke', color);
       nameBg.setAttribute('stroke-width', '2');
-    }
-    // Add a checkmark/flag above the stump
-    if (!g.querySelector('.completion-flag')) {
-      const flag = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      flag.setAttribute('y', '-55');
-      flag.setAttribute('text-anchor', 'middle');
-      flag.setAttribute('font-size', '30');
-      flag.setAttribute('class', 'completion-flag');
-      flag.setAttribute('filter', 'url(#shadow-text)');
-      flag.textContent = winnerTeam === 'red' ? '🔴' : '🔵';
-      g.appendChild(flag);
     }
   } else {
     // Locked/default
@@ -295,8 +367,8 @@ function updateNodeVisual(gameId, status, winnerTeam) {
 // ─── Team Tokens ────────────────────────────────────────
 // Two tokens (red & blue) placed on the active game node.
 // The leading team's token is larger; tied → same size.
-const BASE_TOKEN_R = 28;   // base circle radius
-const MAX_TOKEN_R = 44;    // max radius when far ahead
+const BASE_TOKEN_R = 56;   // base circle radius
+const MAX_TOKEN_R = 78;    // max radius when far ahead
 let _lastActiveGameId = null; // remember last active node so tokens don't reset
 
 function renderTokens(players, activeGameId) {
@@ -317,12 +389,12 @@ function renderTokens(players, activeGameId) {
   // Compute radii — leading team grows, trailing shrinks slightly
   const diff = scores.red - scores.blue;
   const scaleFactor = Math.min(Math.abs(diff) * 1.5, MAX_TOKEN_R - BASE_TOKEN_R);
-  const redR  = BASE_TOKEN_R + (diff > 0 ?  scaleFactor : diff < 0 ? -scaleFactor * 0.3 : 0);
-  const blueR = BASE_TOKEN_R + (diff < 0 ?  scaleFactor : diff > 0 ? -scaleFactor * 0.3 : 0);
+  const redR = BASE_TOKEN_R + (diff > 0 ? scaleFactor : diff < 0 ? -scaleFactor * 0.3 : 0);
+  const blueR = BASE_TOKEN_R + (diff < 0 ? scaleFactor : diff > 0 ? -scaleFactor * 0.3 : 0);
 
   const teams = [
-    { id: 'team-red',  img: '/tv/redToken.png',  label: teamNames.red,  score: scores.red,  r: Math.max(20, redR),  offsetX: -35, offsetY: -30 },
-    { id: 'team-blue', img: '/tv/blueToken.png', label: teamNames.blue, score: scores.blue, r: Math.max(20, blueR), offsetX:  35, offsetY: -30 },
+    { id: 'team-red', img: '/tv/redToken.png', label: teamNames.red, score: scores.red, r: Math.max(20, redR), offsetX: -35, offsetY: -50 },
+    { id: 'team-blue', img: '/tv/blueToken.png', label: teamNames.blue, score: scores.blue, r: Math.max(20, blueR), offsetX: 35, offsetY: -50 },
   ];
 
   teams.forEach(team => {
@@ -440,6 +512,15 @@ function updateDucks(counts) {
 }
 
 // ─── Video Playback ─────────────────────────────────────
+// ─── Game Intro Videos ──────────────────────────────────
+const GAME_INTRO_VIDEOS = {
+  'game-1': '/assets/videos/preset/DuckIntro.mp4',
+  'game-2': '/assets/videos/preset/CrowIntro.mp4',
+  'game-3': '/assets/videos/preset/OstrichIntro.mp4',
+  'game-4': '/assets/videos/preset/HungryCroc.mp4',
+  'game-6': '/assets/videos/preset/Pinata1.mp4',
+};
+
 function playVideo(videoPath) {
   const isAvatarVideo = videoPath.includes('/avatars/') && videoPath.endsWith('.webm');
 
@@ -450,7 +531,15 @@ function playVideo(videoPath) {
   }
 }
 
-function playFullscreenVideo(videoPath) {
+function playFullscreenVideo(videoPath, freezeOnEnd = false) {
+  // If user hasn't interacted yet, queue the video and show a prompt
+  if (!userHasInteracted) {
+    pendingVideoPath = videoPath;
+    pendingVideoFreeze = freezeOnEnd;
+    console.log('Video queued — waiting for user interaction (click fullscreen button)');
+    return;
+  }
+
   const overlay = document.getElementById('video-overlay');
   const player = document.getElementById('video-player');
 
@@ -458,10 +547,23 @@ function playFullscreenVideo(videoPath) {
   player.load();
   overlay.classList.remove('hidden');
 
-  player.play().catch(err => console.error('Video play failed:', err));
+  pauseBgm();
+  player.play().catch(err => {
+    console.warn('Video play failed, retrying muted:', err);
+    // Fallback: play muted, then unmute after a moment
+    player.muted = true;
+    player.play().then(() => {
+      setTimeout(() => { player.muted = false; }, 100);
+    }).catch(err2 => console.error('Video play failed even muted:', err2));
+  });
 
   player.onended = () => {
-    stopVideo();
+    if (freezeOnEnd) {
+      // Keep the last frame visible — GM will close it via socket
+      player.pause();
+    } else {
+      stopVideo();
+    }
   };
 }
 
@@ -470,6 +572,7 @@ function playAvatarVideo(videoPath) {
   const player = document.getElementById('avatar-video-player');
   let loopsLeft = 1; // play twice total
 
+  pauseBgm();
   player.src = videoPath;
   player.load();
   overlay.classList.remove('hidden');
@@ -497,6 +600,7 @@ function stopVideo() {
 
   // Also stop avatar video if playing
   stopAvatarVideo();
+  resumeBgm();
 }
 
 function stopAvatarVideo() {
@@ -505,6 +609,7 @@ function stopAvatarVideo() {
   player.pause();
   player.currentTime = 0;
   overlay.classList.add('hidden');
+  resumeBgm();
 }
 
 // ─── Confetti ───────────────────────────────────────────
@@ -576,8 +681,9 @@ socket.on('state:sync', (state) => {
     updateNodeVisual(game.id, game.status, game.winnerTeam);
   });
 
-  // Render player tokens
+  // Render player tokens and team animal icons
   renderTokens(state.players, state.activeGameId);
+  renderTeamAnimals(state.players);
 
   // Only auto-play video on initial connect (not on every sync)
   if (!_tvInitialized && state.currentVideo) {
@@ -614,6 +720,12 @@ socket.on('game:activated', ({ gameId }) => {
       updateNodeVisual(game.id, game.status, game.winnerTeam);
     });
     renderTokens(gameState.players, gameId);
+
+    // Auto-play intro video for this game (freeze on last frame — GM closes it)
+    const introVideo = GAME_INTRO_VIDEOS[gameId];
+    if (introVideo) {
+      playFullscreenVideo(introVideo, true);
+    }
   }
 });
 
@@ -630,6 +742,19 @@ socket.on('game:completed', ({ gameId, winnerTeam }) => {
   }
 });
 
+socket.on('game:reset', ({ gameId }) => {
+  if (gameState) {
+    const game = gameState.games.find(g => g.id === gameId);
+    if (game) {
+      game.status = 'active';
+      game.winnerTeam = null;
+    }
+    gameState.activeGameId = gameId;
+    updateNodeVisual(gameId, 'active', null);
+    renderTokens(gameState.players, gameId);
+  }
+});
+
 socket.on('video:play', ({ videoPath }) => {
   playVideo(videoPath);
 });
@@ -641,12 +766,14 @@ socket.on('video:stop', () => {
 socket.on('player:added', (player) => {
   if (gameState) {
     gameState.players.push(player);
+    renderTeamAnimals(gameState.players);
   }
 });
 
 socket.on('player:removed', ({ playerId }) => {
   if (gameState) {
     gameState.players = gameState.players.filter(p => p.id !== playerId);
+    renderTeamAnimals(gameState.players);
   }
 });
 
@@ -685,126 +812,16 @@ const WR_SPECIAL_TILES = {
 
 function showWildRunOverlay() {
   document.getElementById('wildrun-overlay').classList.remove('hidden');
-  drawWRBoard();
 }
 
 function hideWildRunOverlay() {
   document.getElementById('wildrun-overlay').classList.add('hidden');
 }
 
-// ─── Board Drawing (Canvas) ──────────────────────────────
-function drawWRBoard() {
-  const canvas = document.getElementById('wr-board-canvas');
-  const container = document.getElementById('wr-tv-board');
-  canvas.width = container.clientWidth;
-  canvas.height = container.clientHeight;
-  const ctx = canvas.getContext('2d');
-
-  const W = canvas.width;
-  const H = canvas.height;
-
-  // Board layout: 10 columns, 10 rows, serpentine
-  const cols = 10;
-  const rows = 10;
-  const margin = 40;
-  const cardW = 260; // space for character card on left
-  const diceW = 160; // space for dice on right
-  const boardLeft = cardW + margin;
-  const boardRight = W - diceW - margin;
-  const boardTop = margin;
-  const boardBottom = H - margin;
-  const cellW = (boardRight - boardLeft) / cols;
-  const cellH = (boardBottom - boardTop) / rows;
-
-  ctx.clearRect(0, 0, W, H);
-
-  // Draw tiles
-  for (let tile = 1; tile <= 100; tile++) {
-    const { x, y } = getTilePosition(tile, cols, rows, boardLeft, boardTop, cellW, cellH);
-
-    // Tile background
-    const isSpecial = WR_SPECIAL_TILES[tile];
-    if (isSpecial) {
-      ctx.fillStyle = 'rgba(255, 215, 0, 0.2)';
-      ctx.strokeStyle = 'rgba(255, 215, 0, 0.5)';
-    } else {
-      ctx.fillStyle = tile % 2 === 0 ? 'rgba(26, 58, 42, 0.6)' : 'rgba(20, 42, 32, 0.6)';
-      ctx.strokeStyle = 'rgba(58, 106, 74, 0.4)';
-    }
-
-    const r = 4;
-    ctx.beginPath();
-    ctx.roundRect(x - cellW / 2 + 2, y - cellH / 2 + 2, cellW - 4, cellH - 4, r);
-    ctx.fill();
-    ctx.stroke();
-
-    // Tile number
-    ctx.fillStyle = isSpecial ? '#ffd700' : 'rgba(255,255,255,0.4)';
-    ctx.font = `${isSpecial ? 'bold ' : ''}11px "Segoe UI", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(tile, x, y - cellH / 5);
-
-    // Special tile emoji
-    if (isSpecial) {
-      ctx.font = '16px serif';
-      ctx.fillText(isSpecial.emoji, x, y + cellH / 5 + 4);
-    }
-
-    // Draw player tokens on this tile
-    if (wrState) {
-      const playersOnTile = wrState.players.filter(p => p.position === tile && !p.finished);
-      playersOnTile.forEach((p, idx) => {
-        const data = wrAnimalsData ? wrAnimalsData[p.animal] : null;
-        const emoji = data ? data.emoji : '?';
-        const teamColor = p.team === 'red' ? '#dc2828' : '#2864dc';
-
-        const offsetX = (idx % 3 - 1) * 14;
-        const offsetY = Math.floor(idx / 3) * 14 + 4;
-
-        // Token circle
-        ctx.beginPath();
-        ctx.arc(x + offsetX, y + offsetY + 2, 10, 0, Math.PI * 2);
-        ctx.fillStyle = teamColor;
-        ctx.fill();
-
-        // Emoji
-        ctx.font = '12px serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(emoji, x + offsetX, y + offsetY + 7);
-      });
-    }
-  }
-
-  // Draw Start and Finish labels
-  const startPos = getTilePosition(1, cols, rows, boardLeft, boardTop, cellW, cellH);
-  ctx.fillStyle = '#4CAF50';
-  ctx.font = 'bold 14px "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('START', startPos.x, startPos.y + cellH / 2 + 16);
-
-  const finishPos = getTilePosition(100, cols, rows, boardLeft, boardTop, cellW, cellH);
-  ctx.fillStyle = '#ffd700';
-  ctx.fillText('FINISH 🏆', finishPos.x, finishPos.y - cellH / 2 - 8);
-
-  wrBoardDrawn = true;
-}
-
-function getTilePosition(tile, cols, rows, boardLeft, boardTop, cellW, cellH) {
-  // Serpentine layout: row 0 = bottom (tiles 1-10), row 1 = tiles 11-20 (right to left), etc.
-  const tileIdx = tile - 1;
-  const row = Math.floor(tileIdx / cols);
-  let col = tileIdx % cols;
-
-  // Odd rows go right-to-left (serpentine)
-  if (row % 2 === 1) {
-    col = cols - 1 - col;
-  }
-
-  // Row 0 is at the bottom
-  const x = boardLeft + col * cellW + cellW / 2;
-  const y = boardTop + (rows - 1 - row) * cellH + cellH / 2;
-
-  return { x, y };
+// ─── Card Image Display ──────────────────────────────────
+// Card images are in /assets/wild-run-cards/{animal}.png
+function getCardImagePath(animal) {
+  return `/assets/wild-run-cards/${animal}.png`;
 }
 
 // ─── Turn Tracker Bar ─────────────────────────────────────
@@ -839,48 +856,75 @@ function renderWRTurnBar() {
   }).join('');
 }
 
-// ─── Character Card ──────────────────────────────────────
+// ─── Show Current Player Card ────────────────────────────
 function showWRCharacterCard(player) {
-  if (!player || !wrAnimalsData) return;
+  if (!player) return;
 
-  const card = document.getElementById('wr-tv-card');
-  const data = wrAnimalsData[player.animal];
-  if (!data) return;
+  const cardImg = document.getElementById('wr-tv-card-img');
+  const nameBar = document.getElementById('wr-tv-player-name');
 
-  document.getElementById('wr-tv-emoji').textContent = data.emoji;
-  document.getElementById('wr-tv-name').textContent = data.name;
-  document.getElementById('wr-tv-player').textContent = player.name;
-  document.getElementById('wr-tv-adv').innerHTML = `<strong>${data.advantage.name}</strong>: ${data.advantage.desc}`;
-  document.getElementById('wr-tv-disadv').innerHTML = `<strong>${data.disadvantage.name}</strong>: ${data.disadvantage.desc}`;
-
-  card.classList.remove('hidden');
+  cardImg.src = getCardImagePath(player.animal);
+  nameBar.textContent = `${player.name}'s Turn`;
 }
 
 // ─── Dice Animation ──────────────────────────────────────
-function showWRDiceRoll(roll, callback) {
+let _diceRollingInterval = null;
+
+// Start rolling animation immediately (called when player taps roll on phone)
+function startWRDiceRolling() {
   const diceEl = document.getElementById('wr-tv-dice');
   const face = document.getElementById('wr-tv-dice-face');
+
+  // Clear any previous rolling
+  if (_diceRollingInterval) clearInterval(_diceRollingInterval);
 
   diceEl.classList.remove('hidden');
   face.className = 'wr-tv-dice-face rolling';
 
-  let count = 0;
-  const interval = setInterval(() => {
+  _diceRollingInterval = setInterval(() => {
     face.textContent = Math.floor(Math.random() * 6) + 1;
-    count++;
-    if (count > 12) {
-      clearInterval(interval);
-      face.textContent = roll;
-      face.className = 'wr-tv-dice-face result';
-      if (callback) setTimeout(callback, 2000);
-      // Hide after a few seconds
-      setTimeout(() => {
-        diceEl.classList.add('hidden');
-        face.className = 'wr-tv-dice-face';
-        face.textContent = '?';
-      }, 4000);
-    }
   }, 80);
+}
+
+// Show the final result (called when server sends the actual roll)
+function showWRDiceResult(roll, callback) {
+  const diceEl = document.getElementById('wr-tv-dice');
+  const face = document.getElementById('wr-tv-dice-face');
+
+  diceEl.classList.remove('hidden');
+
+  // If no rolling animation was running, do a quick one first
+  if (!_diceRollingInterval) {
+    face.className = 'wr-tv-dice-face rolling';
+    let count = 0;
+    const quickRoll = setInterval(() => {
+      face.textContent = Math.floor(Math.random() * 6) + 1;
+      count++;
+      if (count > 8) {
+        clearInterval(quickRoll);
+        face.textContent = roll;
+        face.className = 'wr-tv-dice-face result';
+        if (callback) setTimeout(callback, 2000);
+      }
+    }, 80);
+  } else {
+    clearInterval(_diceRollingInterval);
+    _diceRollingInterval = null;
+    face.textContent = roll;
+    face.className = 'wr-tv-dice-face result';
+    if (callback) setTimeout(callback, 2000);
+  }
+}
+
+// Reset dice to idle state
+function resetWRDice() {
+  const face = document.getElementById('wr-tv-dice-face');
+  if (_diceRollingInterval) {
+    clearInterval(_diceRollingInterval);
+    _diceRollingInterval = null;
+  }
+  face.className = 'wr-tv-dice-face';
+  face.textContent = '?';
 }
 
 // ─── Event Banner ────────────────────────────────────────
@@ -901,7 +945,6 @@ function updateWRDisplay() {
   if (!wrState || !wrState.isActive) return;
 
   renderWRTurnBar();
-  drawWRBoard();
 
   const current = wrState.currentPlayer;
   if (current) {
@@ -912,11 +955,13 @@ function updateWRDisplay() {
 // ─── Wild Run Socket Events ──────────────────────────────
 socket.on('wildrun:state', (state) => {
   wrState = state;
-  if (state.isActive) {
+  if (state.isActive && !state.isPaused) {
     loadWRAnimals().then(() => {
       showWildRunOverlay();
       updateWRDisplay();
     });
+  } else if (!state.isActive || state.isPaused) {
+    hideWildRunOverlay();
   }
 });
 
@@ -927,13 +972,16 @@ socket.on('wildrun:gameStarted', () => {
   });
 });
 
+// Player started rolling on their phone — start TV dice animation immediately
+socket.on('wildrun:rolling', () => {
+  startWRDiceRolling();
+});
+
 socket.on('wildrun:rollResult', (data) => {
   if (!wrState) return;
 
-  const player = wrState.players.find(p => p.id === data.playerId);
-  const playerName = player ? player.name : 'Unknown';
-
-  showWRDiceRoll(data.roll, () => {
+  // Show the final result on the dice
+  showWRDiceResult(data.roll, () => {
     // After dice settles, show events
     if (data.result && data.result.events) {
       let delay = 0;
@@ -944,12 +992,13 @@ socket.on('wildrun:rollResult', (data) => {
         delay += 2000;
       });
     }
-    // Redraw board
-    drawWRBoard();
   });
 });
 
 socket.on('wildrun:turnAdvanced', (data) => {
+  // Reset dice before showing next player
+  resetWRDice();
+
   if (data.currentPlayer) {
     const p = data.currentPlayer;
     const pData = wrAnimalsData ? wrAnimalsData[p.animal] : null;
@@ -1018,7 +1067,7 @@ socket.on('wildrun:speedUpExecuted', (data) => {
 
   // Final redraw after all animations
   setTimeout(() => {
-    drawWRBoard();
+    updateWRDisplay();
     renderWRTurnBar();
   }, delay);
 });
@@ -1027,10 +1076,10 @@ socket.on('wildrun:speedUpDeclined', () => {
   // Nothing to show
 });
 
-// Resize handler for board
+// Resize handler
 window.addEventListener('resize', () => {
-  if (wrBoardDrawn && wrState && wrState.isActive) {
-    drawWRBoard();
+  if (wrState && wrState.isActive) {
+    updateWRDisplay();
   }
 });
 

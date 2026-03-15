@@ -17,8 +17,8 @@ const ANIMALS_DATA = {
     advantage: { name: 'Kindness Rewarded', desc: 'Land on another player\'s square? Move 2 ahead instead of sharing.' },
     disadvantage: { name: 'Bumped', desc: 'Another player lands on your square? You move 2 steps back.' },
   },
-  snake: {
-    name: 'Snake', emoji: '🐍',
+  croc: {
+    name: 'Croc', emoji: '🐊',
     advantage: { name: 'Slither', desc: '+2 when you land on numbers ending in 5.' },
     disadvantage: { name: 'Shed Skin', desc: 'Go back 2 spaces if you roll 1.' },
   },
@@ -92,6 +92,7 @@ class WildRunGame {
     this.turnOrder = [];       // array of player IDs in play order
     this.currentTurnIndex = 0;
     this.isActive = false;
+    this.isPaused = false;     // true when game is paused (TV hides overlay)
     this.pendingEvents = [];   // events waiting for GM confirmation
     this.moveLog = [];         // history of all moves
     this.claimedAnimals = {};  // animal -> playerId
@@ -149,8 +150,19 @@ class WildRunGame {
   startGame() {
     if (this.turnOrder.length === 0) throw new Error('Set turn order first');
     this.isActive = true;
+    this.isPaused = false;
     this.currentTurnIndex = 0;
     this.players.forEach(p => { p.position = 0; p.turnsTaken = 0; });
+  }
+
+  pauseGame() {
+    if (!this.isActive) throw new Error('Game is not active');
+    this.isPaused = true;
+  }
+
+  resumeGame() {
+    if (!this.isActive) throw new Error('Game is not active');
+    this.isPaused = false;
   }
 
   getCurrentPlayer() {
@@ -219,8 +231,8 @@ class WildRunGame {
     }
 
     // Snake: shed skin on 1
-    if (player.animal === 'snake' && roll === 1) {
-      events.push({ type: 'disadvantage', icon: '🐍', msg: `Shed Skin! ${player.name} rolled 1 — go back 2 spaces.` });
+    if (player.animal === 'croc' && roll === 1) {
+      events.push({ type: 'disadvantage', icon: '🐊', msg: `Shed Skin! ${player.name} rolled 1 — go back 2 spaces.` });
       effectiveRoll = -2;
     }
 
@@ -305,8 +317,8 @@ class WildRunGame {
     }
 
     // Snake: slither on numbers ending in 5
-    if (player.animal === 'snake' && newPosition % 10 === 5 && effectiveRoll > 0) {
-      events.push({ type: 'advantage', icon: '🐍', msg: `Slither! Landed on ${newPosition} (ends in 5) — move +2!` });
+    if (player.animal === 'croc' && newPosition % 10 === 5 && effectiveRoll > 0) {
+      events.push({ type: 'advantage', icon: '🐊', msg: `Slither! Landed on ${newPosition} (ends in 5) — move +2!` });
       player.position = Math.min(100, player.position + 2);
       newPosition = player.position;
     }
@@ -623,8 +635,8 @@ class WildRunGame {
       }
 
       // Snake: slither on numbers ending in 5
-      if (player.animal === 'snake' && newPosition % 10 === 5) {
-        events.push({ type: 'advantage', icon: '🐍', msg: `Slither! Landed on ${newPosition} (ends in 5) — move +2!` });
+      if (player.animal === 'croc' && newPosition % 10 === 5) {
+        events.push({ type: 'advantage', icon: '🐊', msg: `Slither! Landed on ${newPosition} (ends in 5) — move +2!` });
         player.position = Math.min(99, player.position + 2);
         newPosition = player.position;
       }
@@ -773,6 +785,7 @@ class WildRunGame {
       currentTurnIndex: this.currentTurnIndex,
       currentPlayer: this.getCurrentPlayer(),
       isActive: this.isActive,
+      isPaused: this.isPaused,
       pendingEvents: this.pendingEvents,
       moveLog: this.moveLog.slice(-20), // last 20 moves
       claimedAnimals: this.claimedAnimals,

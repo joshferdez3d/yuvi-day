@@ -4,7 +4,7 @@ const socket = io();
 const ANIMAL_EMOJIS = {
   penguin: '🐧', koala: '🐨', monkey: '🐵', hippo: '🦛', gorilla: '🦍',
   giraffe: '🦒', tiger: '🐯', leopard: '🐆', lion: '🦁', elephant: '🐘',
-  fox: '🦊', snake: '🐍', deer: '🦌', raccoon: '🦝'
+  fox: '🦊', croc: '🐊', deer: '🦌', raccoon: '🦝'
 };
 
 const ALL_ANIMALS = Object.keys(ANIMAL_EMOJIS);
@@ -46,7 +46,7 @@ function showHome() {
   document.getElementById('panel-home').classList.add('active');
   document.getElementById('btn-back').classList.add('hidden');
   document.getElementById('header-title').textContent = 'Game Master';
-  stopCamera();
+  if (typeof stopCamera === 'function') stopCamera();
 }
 
 // ─── Player Management ──────────────────────────────────
@@ -368,14 +368,19 @@ function refreshGameControls() {
     if (game.status === 'locked') {
       actions = `<button class="btn-activate" onclick="activateGame('${game.id}')">▶ Activate</button>`;
     } else if (game.status === 'active') {
+      const pauseAction = game.id === 'game-5' ? 'deactivateWildRun()' : 'deactivateGame()';
       actions = `
         <button class="btn-win-red" onclick="completeGame('${game.id}', 'red')">🔴 Red Wins</button>
         <button class="btn-win-blue" onclick="completeGame('${game.id}', 'blue')">🔵 Blue Wins</button>
-        <button class="btn-deactivate" onclick="deactivateGame()">⏸ Pause</button>
+        <button class="btn-deactivate" onclick="${pauseAction}">⏸ Pause</button>
+        <button class="btn-close-video" onclick="closeVideo()">✕ Close Video</button>
       `;
     } else {
       const winner = game.winnerTeam === 'red' ? '🔴 Red' : '🔵 Blue';
-      actions = `<span style="color:#888; font-size:13px;">Won by ${winner}</span>`;
+      actions = `
+        <span style="color:#888; font-size:13px;">Won by ${winner}</span>
+        <button class="btn-undo" onclick="resetGame('${game.id}')">↩ Undo</button>
+      `;
     }
 
     let statusClass = game.status;
@@ -398,13 +403,30 @@ function activateGame(gameId) {
   socket.emit('game:setActive', { gameId });
 }
 
+function closeVideo() {
+  socket.emit('video:stop');
+}
+
 function deactivateGame() {
   socket.emit('game:setActive', { gameId: null });
+}
+
+function deactivateWildRun() {
+  // Pause the Wild Run engine (hides TV overlay) AND deactivate the main game
+  socket.emit('wildrun:pause', {}, () => {
+    socket.emit('game:setActive', { gameId: null });
+  });
 }
 
 function completeGame(gameId, winnerTeam) {
   if (confirm(`Award this game to ${winnerTeam.toUpperCase()} team?`)) {
     socket.emit('game:complete', { gameId, winnerTeam });
+  }
+}
+
+function resetGame(gameId) {
+  if (confirm('Undo this result and set the game back to active?')) {
+    socket.emit('game:reset', { gameId });
   }
 }
 
@@ -436,6 +458,20 @@ function renderWRPanel() {
     renderWRActiveTurn();
     renderWRPositions();
     renderWRAdjustSelect();
+
+    // Update pause/resume button
+    const pauseBtn = document.getElementById('btn-wr-pause');
+    if (pauseBtn) {
+      if (wrState.isPaused) {
+        pauseBtn.textContent = '▶ Resume';
+        pauseBtn.style.background = '#4CAF50';
+        pauseBtn.onclick = wrResumeGame;
+      } else {
+        pauseBtn.textContent = '⏸ Pause';
+        pauseBtn.style.background = '#555';
+        pauseBtn.onclick = wrPauseGame;
+      }
+    }
   } else {
     document.getElementById('wr-setup').classList.remove('hidden');
     document.getElementById('wr-active').classList.add('hidden');
@@ -566,6 +602,24 @@ function wrStartGame() {
       }
     });
   }
+}
+
+function wrPauseGame() {
+  socket.emit('wildrun:pause', {}, (res) => {
+    if (res && res.success) {
+      showToast('Wild Run paused — TV returned to map', 'success');
+      refreshWildRunPanel();
+    }
+  });
+}
+
+function wrResumeGame() {
+  socket.emit('wildrun:resume', {}, (res) => {
+    if (res && res.success) {
+      showToast('Wild Run resumed!', 'success');
+      refreshWildRunPanel();
+    }
+  });
 }
 
 function renderWRActiveTurn() {

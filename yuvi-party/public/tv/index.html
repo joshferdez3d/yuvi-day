@@ -14,13 +14,13 @@
       <div id="score-red" class="score-team red">
         <span class="team-label" id="red-team-label">RED TEAM</span>
         <span class="team-coins" id="red-coins">0</span>
-        <span class="coin-icon">🪙</span>
+        <div class="team-animals" id="red-team-animals"></div>
       </div>
       <div id="title-area">
         <h1>🎂 Yuvi's Adventure 🎂</h1>
       </div>
       <div id="score-blue" class="score-team blue">
-        <span class="coin-icon">🪙</span>
+        <div class="team-animals" id="blue-team-animals"></div>
         <span class="team-coins" id="blue-coins">0</span>
         <span class="team-label" id="blue-team-label">BLUE TEAM</span>
       </div>
@@ -68,7 +68,7 @@
 
       <!-- Duck counter -->
       <div id="duck-counter">
-        <span class="duck-icon">🦆</span>
+        <img class="duck-icon" src="/tv/YellowDuck.png" alt="Duck">
         <span id="duck-red" class="duck-count red">0</span>
         <span class="duck-separator">/</span>
         <span id="duck-blue" class="duck-count blue">0</span>
@@ -87,32 +87,27 @@
       <video id="avatar-video-player" autoplay muted></video>
     </div>
 
-    <!-- Wild Run Board Overlay -->
+    <!-- Wild Run Overlay -->
     <div id="wildrun-overlay" class="hidden">
       <!-- Turn Tracker Bar -->
       <div id="wr-tv-turn-bar"></div>
 
-      <!-- Board Area -->
-      <div id="wr-tv-board">
-        <canvas id="wr-board-canvas"></canvas>
-      </div>
-
-      <!-- Current Player Character Card -->
-      <div id="wr-tv-card" class="hidden">
-        <div class="wr-tv-card-inner">
-          <div class="wr-tv-card-emoji" id="wr-tv-emoji"></div>
-          <div class="wr-tv-card-name" id="wr-tv-name"></div>
-          <div class="wr-tv-card-player" id="wr-tv-player"></div>
-          <div class="wr-tv-card-stats">
-            <div class="wr-tv-adv" id="wr-tv-adv"></div>
-            <div class="wr-tv-disadv" id="wr-tv-disadv"></div>
+      <!-- Main content: card on left, dice on right -->
+      <div id="wr-tv-main">
+        <!-- Full-screen animal card image -->
+        <div id="wr-tv-card-area">
+          <img id="wr-tv-card-img" src="" alt="Animal Card">
+          <div id="wr-tv-card-name-bar">
+            <span id="wr-tv-player-name"></span>
           </div>
         </div>
-      </div>
 
-      <!-- Dice Animation -->
-      <div id="wr-tv-dice" class="hidden">
-        <div class="wr-tv-dice-face" id="wr-tv-dice-face">?</div>
+        <!-- Dice on right side -->
+        <div id="wr-tv-dice-area">
+          <div id="wr-tv-dice">
+            <div class="wr-tv-dice-face" id="wr-tv-dice-face">?</div>
+          </div>
+        </div>
       </div>
 
       <!-- Event Banner -->

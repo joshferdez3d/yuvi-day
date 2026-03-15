@@ -248,10 +248,31 @@ io.on('connection', (socket) => {
   socket.on('game:complete', (data) => {
     try {
       state.completeGame(data.gameId, data.winnerTeam);
+      // Award 100 points to the winning team
+      const scores = state.updateScore(data.winnerTeam, 100);
       io.emit('game:completed', { gameId: data.gameId, winnerTeam: data.winnerTeam });
+      io.emit('score:updated', scores);
       io.emit('state:sync', state.getFullState());
     } catch (err) {
       console.error('[Game] Error:', err.message);
+    }
+  });
+
+  socket.on('game:reset', (data) => {
+    try {
+      // Find the game's previous winner to deduct points
+      const game = state.games.find(g => g.id === data.gameId);
+      const previousWinner = game ? game.winnerTeam : null;
+      state.resetGame(data.gameId);
+      // Deduct the 100 points that were awarded
+      if (previousWinner) {
+        const scores = state.updateScore(previousWinner, -100);
+        io.emit('score:updated', scores);
+      }
+      io.emit('game:reset', { gameId: data.gameId });
+      io.emit('state:sync', state.getFullState());
+    } catch (err) {
+      console.error('[Game] Reset error:', err.message);
     }
   });
 
@@ -360,6 +381,11 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Broadcast rolling animation start to all clients (especially TV)
+  socket.on('wildrun:rolling', (data) => {
+    socket.broadcast.emit('wildrun:rolling', { playerId: data.playerId });
+  });
+
   socket.on('wildrun:roll', (data, callback) => {
     try {
       const isBonusRoll = data.isBonusRoll || false;
@@ -403,10 +429,13 @@ io.on('connection', (socket) => {
         });
       }
 
-      // Auto-advance turn: only if no bonus roll, no reroll needed, and no pending GM events
+      // Auto-advance turn after delay so TV can show dice result before switching
       if (!rollAgain && !needsReroll && !hasPendingEvents) {
-        const nextPlayer = wildRun.advanceTurn();
-        io.emit('wildrun:turnAdvanced', { currentPlayer: nextPlayer });
+        setTimeout(() => {
+          const nextPlayer = wildRun.advanceTurn();
+          io.emit('wildrun:turnAdvanced', { currentPlayer: nextPlayer });
+          io.emit('wildrun:state', wildRun.getState());
+        }, 4000);
       }
 
       // Check if speed-up should be prompted to GM
@@ -670,6 +699,28 @@ io.on('connection', (socket) => {
         io.emit('wildrun:speedUpDeclined');
         if (callback) callback({ success: true, declined: true });
       }
+    } catch (err) {
+      if (callback) callback({ success: false, error: err.message });
+    }
+  });
+
+  // Pause wild run (hide overlay on TV, return to map)
+  socket.on('wildrun:pause', (data, callback) => {
+    try {
+      wildRun.pauseGame();
+      io.emit('wildrun:state', wildRun.getState());
+      if (callback) callback({ success: true });
+    } catch (err) {
+      if (callback) callback({ success: false, error: err.message });
+    }
+  });
+
+  // Resume wild run
+  socket.on('wildrun:resume', (data, callback) => {
+    try {
+      wildRun.resumeGame();
+      io.emit('wildrun:state', wildRun.getState());
+      if (callback) callback({ success: true });
     } catch (err) {
       if (callback) callback({ success: false, error: err.message });
     }
